@@ -55,6 +55,7 @@ import org.traccar.handler.events.MediaEventHandler;
 import org.traccar.handler.events.MotionEventHandler;
 import org.traccar.handler.events.OverspeedEventHandler;
 import org.traccar.handler.events.ProximityEventHandler;
+import org.traccar.handler.events.RouteDeviationEventHandler;
 import org.traccar.handler.network.AcknowledgementHandler;
 import org.traccar.helper.PositionLogger;
 import org.traccar.model.Position;
@@ -131,6 +132,7 @@ public class ProcessingHandler extends ChannelInboundHandlerAdapter implements B
                 FuelEventHandler.class,
                 MotionEventHandler.class,
                 GeofenceEventHandler.class,
+                RouteDeviationEventHandler.class,
                 ProximityEventHandler.class,
                 AlarmEventHandler.class,
                 IgnitionEventHandler.class,
@@ -146,7 +148,7 @@ public class ProcessingHandler extends ChannelInboundHandlerAdapter implements B
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
         if (msg instanceof Position position) {
-            cacheManager.addDevice(position.getDeviceId(), position);
+            cacheManager.addDevice(position.getDeviceId(), null, position);
             bufferingManager.accept(ctx, position);
         } else {
             super.channelRead(ctx, msg);

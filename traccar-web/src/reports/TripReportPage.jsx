@@ -1,8 +1,21 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useTheme } from '@mui/material/styles';
-import { IconButton, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
+import {
+  Box,
+  IconButton,
+  Checkbox,
+  FormControlLabel,
+  Paper,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  Typography,
+} from '@mui/material';
 import GpsFixedIcon from '@mui/icons-material/GpsFixed';
 import LocationSearchingIcon from '@mui/icons-material/LocationSearching';
 import RouteIcon from '@mui/icons-material/Route';
@@ -18,6 +31,7 @@ import ReportFilter from './components/ReportFilter';
 import { useAttributePreference, usePreference } from '../common/util/preferences';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import PageLayout from '../common/components/PageLayout';
+import SelectField from '../common/components/SelectField';
 import ReportsMenu from './components/ReportsMenu';
 import ColumnSelect from './components/ColumnSelect';
 import ResizeHandle from './components/ResizeHandle';
@@ -34,7 +48,8 @@ import MapGeofence from '../map/MapGeofence';
 import scheduleReport from './common/scheduleReport';
 import MapScale from '../map/MapScale';
 import fetchOrThrow from '../common/util/fetchOrThrow';
-import exportExcel from '../common/util/exportExcel';
+import useReportExport from './common/useReportExport';
+import { useRestriction } from '../common/util/permissions';
 import { deviceEquality } from '../common/util/deviceEquality';
 
 const columnsArray = [
@@ -50,14 +65,17 @@ const columnsArray = [
   ['duration', 'reportDuration'],
   ['spentFuel', 'reportSpentFuel'],
   ['driverName', 'sharedDriver'],
+  ['business', 'sharedType'],
 ];
 const columnsMap = new Map(columnsArray);
 
 const TripReportPage = () => {
+  const theme = useTheme();
   const navigate = useNavigate();
   const { classes } = useReportStyles();
   const t = useTranslation();
-  const theme = useTheme();
+  const exportReport = useReportExport();
+  const readonly = useRestriction('readonly');
 
   const devices = useSelector((state) => state.devices.items, deviceEquality(['id', 'name']));
 
@@ -72,10 +90,34 @@ const TripReportPage = () => {
     'distance',
     'averageSpeed',
   ]);
+  const [tripType, setTripType] = useState(null);
+
+  const filteredItems = items.filter(
+    (item) => !tripType || item.business === (tripType === 'business'),
+  );
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [reportRange, setReportRange] = useState(null);
   const [selectedItem, setSelectedItem] = useState(null);
   const [route, setRoute] = useState(null);
+
+  const totalDistance = useMemo(
+    () =>
+      items.reduce((total, item) => {
+        const distance = Number(item.distance);
+        return Number.isFinite(distance) && distance > 0 ? total + distance : total;
+      }, 0),
+    [items],
+  );
+
+  const formattedReportRange = useMemo(() => {
+    if (!reportRange) {
+      return '';
+    }
+    const fromDate = formatTime(reportRange.from, 'date');
+    const toDate = formatTime(reportRange.to, 'date');
+    return fromDate === toDate ? fromDate : `${fromDate} – ${toDate}`;
+  }, [reportRange]);
 
   const createMarkers = () => [
     {
@@ -98,7 +140,7 @@ const TripReportPage = () => {
           from: selectedItem.startTime,
           to: selectedItem.endTime,
         });
-        const response = await fetchOrThrow(`/api/reports/route?${query.toString()}`, {
+        const response = await fetchOrThrow(`api/reports/route?${query.toString()}`, {
           headers: { Accept: 'application/json' },
           signal,
         });
@@ -115,19 +157,33 @@ const TripReportPage = () => {
     deviceIds.forEach((deviceId) => query.append('deviceId', deviceId));
     groupIds.forEach((groupId) => query.append('groupId', groupId));
     setLoading(true);
+    setItems([]);
+    setReportRange(null);
+    setSelectedItem(null);
     try {
-      const response = await fetchOrThrow(`/api/reports/trips?${query.toString()}`, {
+      const response = await fetchOrThrow(`api/reports/trips?${query.toString()}`, {
         headers: { Accept: 'application/json' },
       });
       setItems(await response.json());
+      setReportRange({ from, to });
     } finally {
       setLoading(false);
     }
   }, []);
 
-  const onExport = useCatch(async () => {
+  const onBusinessChange = useCatch(async (item, business) => {
+    await fetchOrThrow(`api/positions/${item.startPositionId}/business?business=${business}`, {
+      method: 'PUT',
+    });
+    setItems((previous) =>
+      previous.map((entry) => (entry === item ? { ...entry, business } : entry)),
+    );
+    setSelectedItem(null);
+  });
+
+  const onExport = useCatch(async (options) => {
     const sheets = new Map();
-    items.forEach((item) => {
+    filteredItems.forEach((item) => {
       const deviceName = devices[item.deviceId].name;
       if (!sheets.has(deviceName)) {
         sheets.set(deviceName, []);
@@ -159,7 +215,7 @@ const TripReportPage = () => {
       });
       sheets.get(deviceName).push(row);
     });
-    await exportExcel(t('reportTrips'), 'trips.xlsx', sheets, theme);
+    await exportReport(t('reportTrips'), 'trips', sheets, options);
   });
 
   const onSchedule = useCatch(async (deviceIds, groupIds, report) => {
@@ -184,6 +240,8 @@ const TripReportPage = () => {
     switch (key) {
       case 'deviceId':
         return devices[value].name;
+      case 'business':
+        return t(value ? 'positionBusiness' : 'reportPrivate');
       case 'startTime':
       case 'endTime':
         return formatTime(value, 'minutes');
@@ -244,11 +302,92 @@ const TripReportPage = () => {
               onSchedule={onSchedule}
               deviceType="multiple"
               loading={loading}
-              formats={['xlsx']}
+              formats={['xlsx', 'pdf']}
             >
+              <div className={classes.filterItem}>
+                <SelectField
+                  fullWidth
+                  label={t('sharedType')}
+                  value={tripType}
+                  data={[
+                    { id: 'business', name: t('positionBusiness') },
+                    { id: 'private', name: t('reportPrivate') },
+                  ]}
+                  onChange={(event) => {
+                    setTripType(event.target.value);
+                    setSelectedItem(null);
+                  }}
+                />
+              </div>
               <ColumnSelect columns={columns} setColumns={setColumns} columnsArray={columnsArray} />
             </ReportFilter>
           </div>
+          {!loading && reportRange && (
+            <Paper
+              component="section"
+              aria-label={t('deviceTotalDistance')}
+              variant="outlined"
+              sx={{
+                mx: 2,
+                mb: 2,
+                p: 2,
+                borderRadius: 2,
+                backgroundColor: 'background.paper',
+                '@media print': {
+                  mx: 0,
+                  boxShadow: 'none',
+                },
+              }}
+            >
+              <Stack
+                direction={{ xs: 'column', sm: 'row' }}
+                spacing={2}
+                alignItems={{ xs: 'flex-start', sm: 'center' }}
+                justifyContent="space-between"
+              >
+                <Stack direction="row" spacing={1.5} alignItems="center">
+                  <Box
+                    aria-hidden="true"
+                    sx={{
+                      display: 'grid',
+                      placeItems: 'center',
+                      width: 40,
+                      height: 40,
+                      flex: '0 0 auto',
+                      borderRadius: 1.5,
+                      color: 'secondary.main',
+                      backgroundColor:
+                        theme.palette.mode === 'dark'
+                          ? 'rgba(139, 154, 255, 0.12)'
+                          : 'rgba(35, 56, 212, 0.08)',
+                    }}
+                  >
+                    <RouteIcon fontSize="small" />
+                  </Box>
+                  <Box>
+                    <Typography variant="body2" color="text.secondary">
+                      {t('deviceTotalDistance')}
+                    </Typography>
+                    <Typography variant="h3" component="p">
+                      {formatDistance(totalDistance, distanceUnit, t)}
+                    </Typography>
+                  </Box>
+                </Stack>
+                <Stack
+                  direction={{ xs: 'row', sm: 'column' }}
+                  spacing={{ xs: 1, sm: 0.25 }}
+                  alignItems={{ xs: 'center', sm: 'flex-end' }}
+                >
+                  <Typography variant="body2" fontWeight={650}>
+                    {items.length} {t('reportTrips')}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {formattedReportRange}
+                  </Typography>
+                </Stack>
+              </Stack>
+            </Paper>
+          )}
           <Table>
             <TableHead>
               <TableRow>
@@ -261,7 +400,7 @@ const TripReportPage = () => {
             </TableHead>
             <TableBody>
               {!loading ? (
-                items.map((item) => (
+                filteredItems.map((item) => (
                   <TableRow key={item.startPositionId}>
                     <TableCell className={classes.columnAction} padding="none">
                       <div className={classes.columnActionContainer}>
@@ -281,7 +420,25 @@ const TripReportPage = () => {
                     </TableCell>
                     <TableCell>{devices[item.deviceId].name}</TableCell>
                     {columns.map((key) => (
-                      <TableCell key={key}>{formatValue(item, key)}</TableCell>
+                      <TableCell key={key}>
+                        {key === 'business' && !readonly ? (
+                          <FormControlLabel
+                            sx={{ display: 'flex' }}
+                            label={t('positionBusiness')}
+                            slotProps={{ typography: { variant: 'body2' } }}
+                            control={
+                              <Checkbox
+                                size="small"
+                                sx={{ py: 0 }}
+                                checked={item.business}
+                                onChange={(event) => onBusinessChange(item, event.target.checked)}
+                              />
+                            }
+                          />
+                        ) : (
+                          formatValue(item, key)
+                        )}
+                      </TableCell>
                     ))}
                   </TableRow>
                 ))

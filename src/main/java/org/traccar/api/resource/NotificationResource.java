@@ -18,9 +18,14 @@ package org.traccar.api.resource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.traccar.api.ExtendedObjectResource;
+import org.traccar.helper.model.NotificationAssignmentUtil;
+import org.traccar.model.Device;
 import org.traccar.model.Event;
+import org.traccar.model.Geofence;
+import org.traccar.model.Group;
 import org.traccar.model.ManagedUser;
 import org.traccar.model.Notification;
+import org.traccar.model.Permission;
 import org.traccar.model.Typed;
 import org.traccar.model.User;
 import org.traccar.notification.NotificationMessage;
@@ -38,14 +43,18 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.stream.Collectors;
@@ -62,6 +71,58 @@ public class NotificationResource extends ExtendedObjectResource<Notification> {
 
     public NotificationResource() {
         super(Notification.class, "description", List.of("description"));
+    }
+
+    public record DeviceAssignment(long deviceId, boolean direct, boolean inherited, boolean geofenceAssigned) {
+    }
+
+    @GET
+    @Path("{id}/assignments")
+    public List<DeviceAssignment> getAssignments(@PathParam("id") long notificationId) throws StorageException {
+        permissionsService.checkPermission(Notification.class, getUserId(), notificationId);
+        Notification notification = storage.getObject(Notification.class, new Request(
+                new Columns.Include("id"), new Condition.Equals("id", notificationId)));
+        if (notification == null) {
+            throw new WebApplicationException(Response.Status.NOT_FOUND);
+        }
+
+        Condition deviceCondition = permissionsService.notAdmin(getUserId())
+                ? new Condition.Permission(User.class, getUserId(), Device.class) : null;
+        List<Device> devices = storage.getObjects(Device.class, new Request(
+                new Columns.Include("id", "groupId"), deviceCondition));
+        List<Group> groups = storage.getObjects(Group.class, new Request(
+                new Columns.Include("id", "groupId")));
+        Map<Long, Long> parentByGroup = new HashMap<>();
+        for (Group group : groups) {
+            parentByGroup.put(group.getId(), group.getGroupId());
+        }
+
+        Set<Long> directNotifications = new HashSet<>();
+        for (Permission permission : storage.getPermissions(List.of(new Permission(Device.class, 0, Notification.class, notificationId)))) {
+            directNotifications.add(permission.getOwnerId());
+        }
+        Set<Long> groupNotifications = new HashSet<>();
+        for (Permission permission : storage.getPermissions(List.of(new Permission(Group.class, 0, Notification.class, notificationId)))) {
+            groupNotifications.add(permission.getOwnerId());
+        }
+        Set<Long> directGeofences = new HashSet<>();
+        for (Permission permission : storage.getPermissions(List.of(new Permission(Device.class, 0, Geofence.class, 0)))) {
+            directGeofences.add(permission.getOwnerId());
+        }
+        Set<Long> groupGeofences = new HashSet<>();
+        for (Permission permission : storage.getPermissions(List.of(new Permission(Group.class, 0, Geofence.class, 0)))) {
+            groupGeofences.add(permission.getOwnerId());
+        }
+
+        List<DeviceAssignment> result = new ArrayList<>(devices.size());
+        for (Device device : devices) {
+            Set<Long> ancestors = NotificationAssignmentUtil.getGroupAncestors(device.getGroupId(), parentByGroup);
+            result.add(new DeviceAssignment(
+                    device.getId(), directNotifications.contains(device.getId()),
+                    ancestors.stream().anyMatch(groupNotifications::contains),
+                    directGeofences.contains(device.getId()) || ancestors.stream().anyMatch(groupGeofences::contains)));
+        }
+        return result;
     }
 
     @GET

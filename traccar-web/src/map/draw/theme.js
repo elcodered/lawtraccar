@@ -14,7 +14,7 @@ export default [
     paint: {
       'fill-color': '#3bb2d0',
       'fill-outline-color': '#3bb2d0',
-      'fill-opacity': 0.1,
+      'fill-opacity': 0,
     },
   },
   {
@@ -51,6 +51,7 @@ export default [
     },
     paint: {
       'line-color': '#3bb2d0',
+      'line-opacity': 0,
       'line-width': 2,
     },
   },
@@ -83,6 +84,7 @@ export default [
     },
     paint: {
       'line-color': '#3bb2d0',
+      'line-opacity': 0,
       'line-width': 2,
     },
   },

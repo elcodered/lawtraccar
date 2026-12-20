@@ -1,5 +1,6 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
-import maplibregl from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { googleProtocol } from 'maplibre-google-maps';
 import { Protocol } from 'pmtiles';
 import { useRef, useLayoutEffect, useEffect, useState, useMemo } from 'react';
@@ -7,7 +8,7 @@ import { useTheme } from '@mui/material';
 import MapSwitcher from '../control/MapSwitcher';
 import { useAttributePreference, usePreference } from '../../common/util/preferences';
 import usePersistedState from '../../common/util/usePersistedState';
-import { mapImages } from './preloadImages';
+import preloadImages, { mapImages } from './preloadImages';
 import useMapStyles from './useMapStyles';
 import { useAsyncTask } from '../../reactHelper';
 
@@ -16,6 +17,7 @@ element.style.width = '100%';
 element.style.height = '100%';
 element.style.boxSizing = 'initial';
 
+maplibregl.setWorkerUrl(maplibreWorkerUrl);
 maplibregl.addProtocol('google', googleProtocol);
 maplibregl.addProtocol('pmtiles', new Protocol().tile);
 
@@ -41,8 +43,18 @@ const updateReadyValue = (value) => {
   readyListeners.forEach((listener) => listener(value));
 };
 
+export const useMapReady = () => {
+  const [isReady, setIsReady] = useState(ready);
+  useEffect(() => {
+    addReadyListener(setIsReady);
+    return () => removeReadyListener(setIsReady);
+  }, []);
+  return isReady;
+};
+
 const initMap = async () => {
   if (ready) return;
+  await preloadImages();
   if (!map.hasImage('background')) {
     Object.entries(mapImages).forEach(([key, value]) => {
       map.addImage(key, value, {
@@ -66,9 +78,8 @@ const MapView = ({ children }) => {
   );
   const [selectedStyleId, setSelectedStyleId] = usePersistedState(
     'selectedMapStyle',
-    usePreference('map', 'locationIqStreets'),
+    usePreference('map', 'openFreeMap'),
   );
-  const mapboxAccessToken = useAttributePreference('mapboxAccessToken');
   const maxZoom = useAttributePreference('web.maxZoom');
 
   const styles = useMemo(() => {
@@ -80,7 +91,7 @@ const MapView = ({ children }) => {
 
   useAsyncTask(async () => {
     if (theme.direction === 'rtl') {
-      maplibregl.setRTLTextPlugin('/mapbox-gl-rtl-text.js');
+      maplibregl.setRTLTextPlugin(new URL('mapbox-gl-rtl-text.js', document.baseURI).href);
     }
   }, [theme.direction]);
 
@@ -102,10 +113,6 @@ const MapView = ({ children }) => {
   }, [maxZoom]);
 
   useEffect(() => {
-    maplibregl.accessToken = mapboxAccessToken;
-  }, [mapboxAccessToken]);
-
-  useEffect(() => {
     const style = styles.find((s) => s.id === selectedStyleId);
     if (!style) {
       setSelectedStyleId(styles.find((item) => item.id === 'osm')?.id || styles[0].id);
@@ -116,16 +123,26 @@ const MapView = ({ children }) => {
     map.setTransformRequest(style.transformRequest);
     map.setStyle(style.style, { diff: false });
     let timeoutId;
-    const waiting = () => {
+    let cancelled = false;
+    const waiting = async () => {
       if (!map.loaded()) {
         timeoutId = setTimeout(waiting, 33);
       } else {
-        initMap();
-        updateReadyValue(true);
+        try {
+          await initMap();
+          if (!cancelled) {
+            updateReadyValue(true);
+          }
+        } catch (error) {
+          console.error('Failed to load map images', error);
+        }
       }
     };
     waiting();
-    return () => clearTimeout(timeoutId);
+    return () => {
+      cancelled = true;
+      clearTimeout(timeoutId);
+    };
   }, [styles, selectedStyleId, setSelectedStyleId]);
 
   useEffect(() => {

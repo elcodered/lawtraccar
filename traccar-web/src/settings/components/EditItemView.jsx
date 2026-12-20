@@ -1,7 +1,11 @@
+import { useState } from 'react';
+import { useDispatch } from 'react-redux';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Container,
   Button,
+  Alert,
+  CircularProgress,
   Accordion,
   AccordionDetails,
   AccordionSummary,
@@ -9,11 +13,12 @@ import {
   Typography,
   TextField,
 } from '@mui/material';
-import { useCatch, useAsyncTask } from '../../reactHelper';
+import { useAsyncTask } from '../../reactHelper';
 import { useTranslation } from '../../common/components/LocalizationProvider';
 import PageLayout from '../../common/components/PageLayout';
 import useSettingsStyles from '../common/useSettingsStyles';
 import fetchOrThrow from '../../common/util/fetchOrThrow';
+import { messagesActions } from '../../store';
 
 const EditItemView = ({
   children,
@@ -27,16 +32,19 @@ const EditItemView = ({
   breadcrumbs,
 }) => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const { classes } = useSettingsStyles();
   const t = useTranslation();
 
   const { id } = useParams();
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   useAsyncTask(
     async ({ signal }) => {
       if (!item) {
         if (id) {
-          const response = await fetchOrThrow(`/api/${endpoint}/${id}`, { signal });
+          const response = await fetchOrThrow(`api/${endpoint}/${id}`, { signal });
           setItem(await response.json());
         } else {
           setItem(defaultItem || {});
@@ -46,23 +54,33 @@ const EditItemView = ({
     [id, item, defaultItem, endpoint, setItem],
   );
 
-  const handleSave = useCatch(async () => {
-    let url = `/api/${endpoint}`;
+  const handleSave = async () => {
+    if (saving || !item || !validate()) return;
+    let url = `api/${endpoint}`;
     if (id) {
       url += `/${id}`;
     }
 
-    const response = await fetchOrThrow(url, {
-      method: !id ? 'POST' : 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(item),
-    });
+    setSaving(true);
+    setSaveError('');
+    try {
+      const response = await fetchOrThrow(url, {
+        method: !id ? 'POST' : 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(item),
+      });
 
-    if (onItemSaved) {
-      onItemSaved(await response.json());
+      if (onItemSaved) {
+        await onItemSaved(await response.json());
+      }
+      dispatch(messagesActions.push({ message: t('sharedSaved'), severity: 'success' }));
+      navigate(-1);
+    } catch (error) {
+      setSaveError(error.message || t('errorGeneral'));
+    } finally {
+      setSaving(false);
     }
-    navigate(-1);
-  });
+  };
 
   return (
     <PageLayout menu={menu} breadcrumbs={breadcrumbs}>
@@ -85,17 +103,28 @@ const EditItemView = ({
             </AccordionDetails>
           </Accordion>
         )}
+        {saveError && (
+          <Alert severity="error" sx={{ mt: 2 }}>
+            {saveError}
+          </Alert>
+        )}
         <div className={classes.buttons}>
-          <Button color="primary" variant="outlined" onClick={() => navigate(-1)} disabled={!item}>
+          <Button
+            color="primary"
+            variant="outlined"
+            onClick={() => navigate(-1)}
+            disabled={!item || saving}
+          >
             {t('sharedCancel')}
           </Button>
           <Button
             color="primary"
             variant="contained"
             onClick={handleSave}
-            disabled={!item || !validate()}
+            disabled={saving || !item || !validate()}
+            startIcon={saving ? <CircularProgress size={16} color="inherit" /> : null}
           >
-            {t('sharedSave')}
+            {saving ? 'Saving…' : t('sharedSave')}
           </Button>
         </div>
       </Container>

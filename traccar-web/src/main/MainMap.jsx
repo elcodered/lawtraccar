@@ -4,7 +4,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { useDispatch, useSelector } from 'react-redux';
 import MapView from '../map/core/MapView';
 import MapSelectedDevice from '../map/main/MapSelectedDevice';
-import MapAccuracy from '../map/main/MapAccuracy';
+import MapEstimatedPosition from '../map/main/MapEstimatedPosition';
 import MapGeofence from '../map/MapGeofence';
 import MapCurrentLocation from '../map/MapCurrentLocation';
 import PoiMap from '../map/main/PoiMap';
@@ -12,6 +12,7 @@ import MapPadding from '../map/MapPadding';
 import { devicesActions } from '../store';
 import MapDefaultCamera from '../map/main/MapDefaultCamera';
 import MapLiveRoutes from '../map/main/MapLiveRoutes';
+import MapRouteClearance from '../map/main/MapRouteClearance';
 import MapPositions from '../map/MapPositions';
 import MapOverlay from '../map/overlay/MapOverlay';
 import MapGeocoder from '../map/control/MapGeocoder';
@@ -20,7 +21,13 @@ import MapRuler from '../map/control/MapRuler';
 import MapNotification from '../map/control/MapNotification';
 import useFeatures from '../common/util/useFeatures';
 
-const MainMap = ({ filteredPositions, selectedPosition, onEventsClick }) => {
+const MainMap = ({
+  filteredPositions,
+  selectedPosition,
+  onEventsClick,
+  geofenceAssignments,
+  routeClearance,
+}) => {
   const theme = useTheme();
   const dispatch = useDispatch();
 
@@ -31,6 +38,7 @@ const MainMap = ({ filteredPositions, selectedPosition, onEventsClick }) => {
   const features = useFeatures();
 
   const [rulerActive, setRulerActive] = useState(false);
+  const [estimatedActive, setEstimatedActive] = useState(false);
 
   const onMarkerClick = useCallback(
     (_, deviceId) => {
@@ -44,18 +52,21 @@ const MainMap = ({ filteredPositions, selectedPosition, onEventsClick }) => {
       <MapView>
         <MapOverlay />
         <MapGeofence />
-        <MapAccuracy positions={filteredPositions} />
         <MapLiveRoutes deviceIds={filteredPositions.map((p) => p.deviceId)} />
+        <PoiMap />
         <MapPositions
           positions={filteredPositions}
           onMarkerClick={onMarkerClick}
           selectedPosition={selectedPosition}
           showStatus
           disabled={rulerActive}
+          geofenceAssignments={geofenceAssignments}
+          hideSelectedPosition={estimatedActive}
         />
+        <MapRouteClearance position={selectedPosition} clearance={routeClearance} />
+        <MapEstimatedPosition position={selectedPosition} onActiveChange={setEstimatedActive} />
         <MapDefaultCamera filteredPositions={filteredPositions} />
         <MapSelectedDevice />
-        <PoiMap />
         <MapRuler positions={filteredPositions} onActiveChange={setRulerActive} />
         {!features.disableEvents && (
           <MapNotification enabled={eventsAvailable} onClick={onEventsClick} />
@@ -64,7 +75,7 @@ const MainMap = ({ filteredPositions, selectedPosition, onEventsClick }) => {
       <MapScale />
       <MapCurrentLocation />
       <MapGeocoder />
-      {desktop && (
+      {desktop && !features.disableDeviceList && (
         <MapPadding
           start={
             parseInt(theme.dimensions.drawerWidthDesktop, 10) + parseInt(theme.spacing(1.5), 10)

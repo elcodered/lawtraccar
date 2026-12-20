@@ -64,6 +64,7 @@ import java.io.OutputStream;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Date;
 import java.util.Deque;
 import java.util.HashMap;
@@ -99,6 +100,25 @@ public class ReportUtils {
                             new Condition.Permission(User.class, userId, clazz))));
         } catch (StorageException e) {
             return null;
+        }
+    }
+
+    public void geocodeReport(Collection<? extends BaseReportItem> items) {
+        if (geocoder == null || !config.getBoolean(Keys.GEOCODER_ON_REQUEST)
+                || items.size() > config.getInteger(Keys.REPORT_GEOCODER_LIMIT)) {
+            return;
+        }
+        for (BaseReportItem item : items) {
+            if (item instanceof TripReportItem trip) {
+                if (trip.getStartAddress() == null) {
+                    trip.setStartAddress(geocoder.getAddress(trip.getStartLat(), trip.getStartLon(), null));
+                }
+                if (trip.getEndAddress() == null) {
+                    trip.setEndAddress(geocoder.getAddress(trip.getEndLat(), trip.getEndLon(), null));
+                }
+            } else if (item instanceof StopReportItem stop && stop.getAddress() == null) {
+                stop.setAddress(geocoder.getAddress(stop.getLatitude(), stop.getLongitude(), null));
+            }
         }
     }
 
@@ -199,14 +219,20 @@ public class ReportUtils {
 
     private TripReportItem calculateTrip(
             Device device, Position startTrip, Position endTrip, double maxSpeed,
-            boolean ignoreOdometer, List<Event> fuelEvents) throws StorageException {
+            boolean ignoreOdometer, boolean includeDetails, List<Event> fuelEvents) throws StorageException {
 
         TripReportItem trip = new TripReportItem();
 
-        long tripDuration = endTrip.getFixTime().getTime() - startTrip.getFixTime().getTime();
         long deviceId = startTrip.getDeviceId();
         trip.setDeviceId(deviceId);
         trip.setDeviceName(device.getName());
+        trip.setDistance(PositionUtil.calculateDistance(startTrip, endTrip, !ignoreOdometer));
+
+        if (!includeDetails) {
+            return trip;
+        }
+
+        long tripDuration = endTrip.getFixTime().getTime() - startTrip.getFixTime().getTime();
 
         trip.setBusiness(startTrip.getBoolean(Position.KEY_BUSINESS));
 
@@ -214,23 +240,14 @@ public class ReportUtils {
         trip.setStartLat(startTrip.getLatitude());
         trip.setStartLon(startTrip.getLongitude());
         trip.setStartTime(startTrip.getFixTime());
-        String startAddress = startTrip.getAddress();
-        if (startAddress == null && geocoder != null && config.getBoolean(Keys.GEOCODER_ON_REQUEST)) {
-            startAddress = geocoder.getAddress(startTrip.getLatitude(), startTrip.getLongitude(), null);
-        }
-        trip.setStartAddress(startAddress);
+        trip.setStartAddress(startTrip.getAddress());
 
         trip.setEndPositionId(endTrip.getId());
         trip.setEndLat(endTrip.getLatitude());
         trip.setEndLon(endTrip.getLongitude());
         trip.setEndTime(endTrip.getFixTime());
-        String endAddress = endTrip.getAddress();
-        if (endAddress == null && geocoder != null && config.getBoolean(Keys.GEOCODER_ON_REQUEST)) {
-            endAddress = geocoder.getAddress(endTrip.getLatitude(), endTrip.getLongitude(), null);
-        }
-        trip.setEndAddress(endAddress);
+        trip.setEndAddress(endTrip.getAddress());
 
-        trip.setDistance(PositionUtil.calculateDistance(startTrip, endTrip, !ignoreOdometer));
         trip.setDuration(tripDuration);
         if (tripDuration > 0) {
             trip.setAverageSpeed(UnitsConverter.knotsFromMps(trip.getDistance() * 1000 / tripDuration));
@@ -268,11 +285,7 @@ public class ReportUtils {
         stop.setLatitude(startStop.getLatitude());
         stop.setLongitude(startStop.getLongitude());
         stop.setStartTime(startStop.getFixTime());
-        String address = startStop.getAddress();
-        if (address == null && geocoder != null && config.getBoolean(Keys.GEOCODER_ON_REQUEST)) {
-            address = geocoder.getAddress(stop.getLatitude(), stop.getLongitude(), null);
-        }
-        stop.setAddress(address);
+        stop.setAddress(startStop.getAddress());
 
         stop.setEndTime(endStop.getFixTime());
 
@@ -301,10 +314,12 @@ public class ReportUtils {
     @SuppressWarnings("unchecked")
     private <T extends BaseReportItem> T calculateTripOrStop(
             Device device, Position startPosition, Position endPosition, double maxSpeed,
-            boolean ignoreOdometer, Class<T> reportClass, List<Event> fuelEvents) throws StorageException {
+            boolean ignoreOdometer, Class<T> reportClass, boolean includeDetails, List<Event> fuelEvents)
+            throws StorageException {
 
         if (reportClass.equals(TripReportItem.class)) {
-            return (T) calculateTrip(device, startPosition, endPosition, maxSpeed, ignoreOdometer, fuelEvents);
+            return (T) calculateTrip(
+                    device, startPosition, endPosition, maxSpeed, ignoreOdometer, includeDetails, fuelEvents);
         } else {
             return (T) calculateStop(device, startPosition, endPosition, ignoreOdometer, fuelEvents);
         }
@@ -313,16 +328,28 @@ public class ReportUtils {
     public <T extends BaseReportItem> List<T> detectTripsAndStops(
             Device device, Date from, Date to, Class<T> reportClass) throws StorageException {
 
+        return detectTripsAndStops(device, from, to, reportClass, true);
+    }
+
+    public <T extends BaseReportItem> List<T> detectTripsAndStops(
+            Device device, Date from, Date to, Class<T> reportClass, boolean includeDetails) throws StorageException {
+
         long threshold = config.getLong(Keys.REPORT_FAST_THRESHOLD);
         if (Duration.between(from.toInstant(), to.toInstant()).toSeconds() > threshold) {
-            return fastTripsAndStops(device, from, to, reportClass);
+            return fastTripsAndStops(device, from, to, reportClass, includeDetails);
         } else {
-            return slowTripsAndStops(device, from, to, reportClass);
+            return slowTripsAndStops(device, from, to, reportClass, includeDetails);
         }
     }
 
     public <T extends BaseReportItem> List<T> slowTripsAndStops(
             Device device, Date from, Date to, Class<T> reportClass) throws StorageException {
+
+        return slowTripsAndStops(device, from, to, reportClass, true);
+    }
+
+    private <T extends BaseReportItem> List<T> slowTripsAndStops(
+            Device device, Date from, Date to, Class<T> reportClass, boolean includeDetails) throws StorageException {
 
         List<T> result = new ArrayList<>();
         var attributeProvider = new AttributeUtil.StorageProvider(config, storage, permissionsService, device);
@@ -346,7 +373,7 @@ public class ReportUtils {
             NewMotionState motionState = new NewMotionState();
             motionState.setPositions(motionPositions);
 
-            try (var stream = PositionUtil.getPositionsStream(storage, device.getId(), from, to, 0)) {
+            try (var stream = PositionUtil.getPositionsStream(storage, device.getId(), from, to, 0, 0)) {
                 for (var iterator = stream.iterator(); iterator.hasNext();) {
                     Position position = iterator.next();
                     if (lastPosition == null) {
@@ -389,7 +416,7 @@ public class ReportUtils {
         } else {
             MotionState motionState = new MotionState();
 
-            try (var stream = PositionUtil.getPositionsStream(storage, device.getId(), from, to, 0)) {
+            try (var stream = PositionUtil.getPositionsStream(storage, device.getId(), from, to, 0, 0)) {
                 for (var iterator = stream.iterator(); iterator.hasNext();) {
                     Position position = iterator.next();
                     if (lastPosition == null) {
@@ -424,7 +451,7 @@ public class ReportUtils {
                 if (endPosition != null) {
                     result.add(calculateTripOrStop(
                             device, startPosition, endPosition,
-                            event.getDouble("maxSpeed"), ignoreOdometer, reportClass, fuelEvents));
+                            event.getDouble("maxSpeed"), ignoreOdometer, reportClass, includeDetails, fuelEvents));
                 }
                 startPosition = null;
             }
@@ -432,7 +459,8 @@ public class ReportUtils {
 
         if (startPosition != null) {
             result.add(calculateTripOrStop(
-                    device, startPosition, lastPosition, maxSpeed, ignoreOdometer, reportClass, fuelEvents));
+                    device, startPosition, lastPosition, maxSpeed,
+                    ignoreOdometer, reportClass, includeDetails, fuelEvents));
         }
 
         return result;
@@ -440,6 +468,12 @@ public class ReportUtils {
 
     public <T extends BaseReportItem> List<T> fastTripsAndStops(
             Device device, Date from, Date to, Class<T> reportClass) throws StorageException {
+
+        return fastTripsAndStops(device, from, to, reportClass, true);
+    }
+
+    private <T extends BaseReportItem> List<T> fastTripsAndStops(
+            Device device, Date from, Date to, Class<T> reportClass, boolean includeDetails) throws StorageException {
 
         List<T> result = new ArrayList<>();
         TripsConfig tripsConfig = new TripsConfig(
@@ -479,7 +513,8 @@ public class ReportUtils {
                                 new Condition.Equals("id", event.getPositionId()))));
                 if (endPosition != null) {
                     result.add(calculateTripOrStop(
-                            device, startPosition, endPosition, 0, ignoreOdometer, reportClass, fuelEvents));
+                            device, startPosition, endPosition, 0,
+                            ignoreOdometer, reportClass, includeDetails, fuelEvents));
                 }
                 startPosition = null;
             }
@@ -488,7 +523,7 @@ public class ReportUtils {
         if (startPosition != null) {
             Position endPosition = PositionUtil.getEdgePosition(storage, device.getId(), from, to, true);
             result.add(calculateTripOrStop(
-                    device, startPosition, endPosition, 0, ignoreOdometer, reportClass, fuelEvents));
+                    device, startPosition, endPosition, 0, ignoreOdometer, reportClass, includeDetails, fuelEvents));
         }
 
         return result;

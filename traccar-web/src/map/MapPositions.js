@@ -5,13 +5,20 @@ import { useTheme } from '@mui/material/styles';
 import { map } from './core/MapView';
 import { formatTime } from '../common/util/formatter';
 import { useAttributePreference } from '../common/util/preferences';
-import { useCatchCallback } from '../reactHelper';
 import { findFonts, fromMapCoordinates, toMapCoordinates } from './core/mapUtil';
 import { isVehicleMoving } from '../common/util/vehicleState';
+import { getGeofenceCompliance } from '../common/util/geofenceAssignments';
 
-const MapPositions = ({ positions, onMapClick, onMarkerClick, titleField, disabled }) => {
+const MapPositions = ({
+  positions,
+  onMapClick,
+  onMarkerClick,
+  titleField,
+  disabled,
+  geofenceAssignments = {},
+  hideSelectedPosition = false,
+}) => {
   const id = useId();
-  const clusters = `${id}-clusters`;
   const selected = `${id}-selected`;
 
   const theme = useTheme();
@@ -21,23 +28,26 @@ const MapPositions = ({ positions, onMapClick, onMarkerClick, titleField, disabl
   const devices = useSelector((state) => state.devices.items);
   const selectedDeviceId = useSelector((state) => state.devices.selectedId);
 
-  const mapCluster = useAttributePreference('mapCluster', true);
-
   const disabledRef = useRef(disabled);
   disabledRef.current = disabled;
 
-  const createFeature = useCallback((devices, position) => {
-    const device = devices[position.deviceId];
-    const moving = isVehicleMoving(position);
-    return {
-      id: position.id,
-      deviceId: position.deviceId,
-      name: device.name,
-      fixTime: formatTime(position.fixTime, 'seconds'),
-      rotation: position.course,
-      moving,
-    };
-  }, []);
+  const createFeature = useCallback(
+    (devices, position) => {
+      const device = devices[position.deviceId];
+      const moving = isVehicleMoving(position);
+      return {
+        id: position.id,
+        deviceId: position.deviceId,
+        name: device.name,
+        fixTime: formatTime(position.fixTime, 'seconds'),
+        rotation: position.course,
+        moving,
+        outOfRoute:
+          getGeofenceCompliance(position, geofenceAssignments[position.deviceId]) === 'outOfRoute',
+      };
+    },
+    [geofenceAssignments],
+  );
 
   const onMouseEnter = () => (map.getCanvas().style.cursor = 'pointer');
   const onMouseLeave = () => (map.getCanvas().style.cursor = '');
@@ -64,23 +74,6 @@ const MapPositions = ({ positions, onMapClick, onMarkerClick, titleField, disabl
     [onMarkerClick],
   );
 
-  const onClusterClick = useCatchCallback(
-    async (event) => {
-      if (disabledRef.current) return;
-      event.preventDefault();
-      const features = map.queryRenderedFeatures(event.point, {
-        layers: [clusters],
-      });
-      const clusterId = features[0].properties.cluster_id;
-      const zoom = await map.getSource(id).getClusterExpansionZoom(clusterId);
-      map.easeTo({
-        center: features[0].geometry.coordinates,
-        zoom,
-      });
-    },
-    [clusters, id],
-  );
-
   useEffect(() => {
     map.addSource(id, {
       type: 'geojson',
@@ -88,9 +81,7 @@ const MapPositions = ({ positions, onMapClick, onMarkerClick, titleField, disabl
         type: 'FeatureCollection',
         features: [],
       },
-      cluster: mapCluster,
-      clusterMaxZoom: 14,
-      clusterRadius: 50,
+      cluster: false,
     });
     map.addSource(selected, {
       type: 'geojson',
@@ -101,11 +92,11 @@ const MapPositions = ({ positions, onMapClick, onMarkerClick, titleField, disabl
     });
     [id, selected].forEach((source) => {
       const trackedLabel = `tracked-label-${source}`;
+      const routeAlert = `route-alert-${source}`;
       map.addLayer({
         id: source,
         type: 'symbol',
         source,
-        filter: ['!has', 'point_count'],
         layout: {
           'icon-image': ['case', ['get', 'moving'], 'movingDirection', 'stationaryDirection'],
           'icon-size': iconScale,
@@ -119,7 +110,6 @@ const MapPositions = ({ positions, onMapClick, onMarkerClick, titleField, disabl
         id: trackedLabel,
         type: 'symbol',
         source,
-        filter: ['!has', 'point_count'],
         layout: {
           'icon-image': ['case', ['get', 'moving'], 'movingLabel', 'stationaryLabel'],
           'icon-size': iconScale,
@@ -138,6 +128,20 @@ const MapPositions = ({ positions, onMapClick, onMarkerClick, titleField, disabl
           'text-translate-anchor': 'viewport',
         },
       });
+      map.addLayer({
+        id: routeAlert,
+        type: 'circle',
+        source,
+        filter: ['==', ['get', 'outOfRoute'], true],
+        paint: {
+          'circle-radius': 7,
+          'circle-color': theme.palette.error.main,
+          'circle-stroke-color': theme.palette.common.white,
+          'circle-stroke-width': 2,
+          'circle-translate': [18 * iconScale, -18 * iconScale],
+          'circle-translate-anchor': 'viewport',
+        },
+      });
 
       map.on('mouseenter', source, onMouseEnter);
       map.on('mouseleave', source, onMouseLeave);
@@ -145,45 +149,31 @@ const MapPositions = ({ positions, onMapClick, onMarkerClick, titleField, disabl
       map.on('mouseenter', trackedLabel, onMouseEnter);
       map.on('mouseleave', trackedLabel, onMouseLeave);
       map.on('click', trackedLabel, onMarkerClickCallback);
+      map.on('mouseenter', routeAlert, onMouseEnter);
+      map.on('mouseleave', routeAlert, onMouseLeave);
+      map.on('click', routeAlert, onMarkerClickCallback);
     });
-    map.addLayer({
-      id: clusters,
-      type: 'symbol',
-      source: id,
-      filter: ['has', 'point_count'],
-      layout: {
-        'icon-image': 'background',
-        'icon-size': iconScale,
-        'text-field': '{point_count_abbreviated}',
-        'text-font': findFonts(map),
-        'text-size': 14,
-      },
-    });
-
-    map.on('mouseenter', clusters, onMouseEnter);
-    map.on('mouseleave', clusters, onMouseLeave);
-    map.on('click', clusters, onClusterClick);
     map.on('click', onMapClickCallback);
 
     return () => {
-      map.off('mouseenter', clusters, onMouseEnter);
-      map.off('mouseleave', clusters, onMouseLeave);
-      map.off('click', clusters, onClusterClick);
       map.off('click', onMapClickCallback);
-
-      if (map.getLayer(clusters)) {
-        map.removeLayer(clusters);
-      }
 
       [id, selected].forEach((source) => {
         const trackedLabel = `tracked-label-${source}`;
+        const routeAlert = `route-alert-${source}`;
         map.off('mouseenter', source, onMouseEnter);
         map.off('mouseleave', source, onMouseLeave);
         map.off('click', source, onMarkerClickCallback);
         map.off('mouseenter', trackedLabel, onMouseEnter);
         map.off('mouseleave', trackedLabel, onMouseLeave);
         map.off('click', trackedLabel, onMarkerClickCallback);
+        map.off('mouseenter', routeAlert, onMouseEnter);
+        map.off('mouseleave', routeAlert, onMouseLeave);
+        map.off('click', routeAlert, onMarkerClickCallback);
 
+        if (map.getLayer(routeAlert)) {
+          map.removeLayer(routeAlert);
+        }
         if (map.getLayer(source)) {
           map.removeLayer(source);
         }
@@ -196,16 +186,24 @@ const MapPositions = ({ positions, onMapClick, onMarkerClick, titleField, disabl
       });
     };
   }, [
-    mapCluster,
-    clusters,
     onMarkerClickCallback,
-    onClusterClick,
     onMapClickCallback,
     iconScale,
     id,
     selected,
     titleField,
+    theme.palette.common.white,
+    theme.palette.error.main,
   ]);
+
+  useEffect(() => {
+    const opacity = hideSelectedPosition ? 0 : 1;
+    if (map.getLayer(selected)) map.setPaintProperty(selected, 'icon-opacity', opacity);
+    if (map.getLayer(`tracked-label-${selected}`)) {
+      map.setPaintProperty(`tracked-label-${selected}`, 'icon-opacity', opacity);
+      map.setPaintProperty(`tracked-label-${selected}`, 'text-opacity', opacity);
+    }
+  }, [hideSelectedPosition, selected]);
 
   useEffect(() => {
     [id, selected].forEach((source) => {
@@ -226,18 +224,7 @@ const MapPositions = ({ positions, onMapClick, onMarkerClick, titleField, disabl
           })),
       });
     });
-  }, [
-    mapCluster,
-    clusters,
-    onMarkerClick,
-    onClusterClick,
-    devices,
-    positions,
-    createFeature,
-    id,
-    selected,
-    selectedDeviceId,
-  ]);
+  }, [onMarkerClick, devices, positions, createFeature, id, selected, selectedDeviceId]);
 
   return null;
 };

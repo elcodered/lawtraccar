@@ -1,0 +1,16 @@
+#if($event.getString("routeAuthorizationStatus") == "approved")
+#set($subject = "$esc.html($device.name): approved off-route use")
+#set($digest = "$device.name is outside its assigned route under approval #$event.getLong('routeAuthorizationId') at $dateTool.format('yyyy-MM-dd HH:mm:ss', $event.eventTime, $locale, $timezone). Location: https://maps.google.com/?q=$position.latitude,$position.longitude")
+#else
+#set($subject = "$esc.html($device.name): out of route")
+#set($digest = "$device.name is out of its assigned route at $dateTool.format('yyyy-MM-dd HH:mm:ss', $event.eventTime, $locale, $timezone). Location: https://maps.google.com/?q=$position.latitude,$position.longitude")
+#end
+<!DOCTYPE html>
+<html>
+<body>
+Device: $esc.html($device.name)<br>
+Status: #if($event.getString("routeAuthorizationStatus") == "approved")Approved off-route use (approval #$event.getLong('routeAuthorizationId'))#else Out of assigned route#end<br>
+Time: $dateTool.format('yyyy-MM-dd HH:mm:ss', $event.eventTime, $locale, $timezone)<br>
+Location: <a href="https://maps.google.com/?q=$position.latitude,$position.longitude">$position.latitude, $position.longitude</a><br>
+</body>
+</html>

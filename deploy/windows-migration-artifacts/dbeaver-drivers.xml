@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<drivers>
+  <provider id="h2">
+    <driver id="h2-rehearsal-252" name="H2 Rehearsal 2.5.252" class="org.h2.Driver" url="jdbc:h2:{file}" embedded="true" custom="true" categories="sql,embedded">
+      <library type="jar" path="E:/trackerdb/h2-2.5.252.jar" custom="true"/>
+      <parameter name="omit-catalog" value="true"/>
+    </driver>
+  </provider>
+  <provider id="postgresql">
+    <driver id="pg-rehearsal" name="PostgreSQL Rehearsal" class="org.postgresql.Driver" url="jdbc:postgresql://{host}[:{port}]/[{database}]" port="5432" custom="true" categories="sql">
+      <library type="jar" path="E:/trackerdb/rehearsal/postgresql-42.7.14.jar" custom="true"/>
+      <parameter name="serverType" value="postgresql"/>
+    </driver>
+  </provider>
+</drivers>

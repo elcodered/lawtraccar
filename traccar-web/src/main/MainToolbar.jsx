@@ -44,6 +44,7 @@ const useStyles = makeStyles()((theme) => ({
 }));
 
 const MainToolbar = ({
+  deviceStatuses,
   filteredDevices,
   devicesOpen,
   setDevicesOpen,
@@ -73,7 +74,7 @@ const MainToolbar = ({
   const [devicesAnchorEl, setDevicesAnchorEl] = useState(null);
 
   const deviceStatusCount = (status) =>
-    Object.values(devices).filter((d) => d.status === status).length;
+    Object.values(devices).filter((d) => deviceStatuses[d.id] === status).length;
 
   return (
     <Toolbar ref={toolbarRef} className={classes.toolbar}>

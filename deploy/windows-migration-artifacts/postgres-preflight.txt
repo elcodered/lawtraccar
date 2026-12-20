@@ -1,0 +1,35 @@
+                                 version                                 
+-------------------------------------------------------------------------
+ PostgreSQL 18.1 on x86_64-windows, compiled by msvc-19.44.35221, 64-bit
+(1 row)
+
+           data_directory            
+-------------------------------------
+ C:/Program Files/PostgreSQL/18/data
+(1 row)
+
+ port 
+------
+ 5432
+(1 row)
+
+ listen_addresses 
+------------------
+ *
+(1 row)
+
+ existing_databases_size 
+-------------------------
+ 57 MB
+(1 row)
+
+ existing_rehearsal_database 
+-----------------------------
+                           0
+(1 row)
+
+ non_loopback_host_auth_rules 
+------------------------------
+                            0
+(1 row)
+

@@ -6,7 +6,7 @@ import { formatBoolean } from '../common/util/formatter';
 import { useTranslation } from '../common/components/LocalizationProvider';
 import PageLayout from '../common/components/PageLayout';
 import SettingsMenu from './components/SettingsMenu';
-import CollectionFab from './components/CollectionFab';
+import AddFab from './components/AddFab';
 import CollectionActions from './components/CollectionActions';
 import TableShimmer from '../common/components/TableShimmer';
 import SearchHeader from './components/SearchHeader';
@@ -28,7 +28,7 @@ const NotificationsPage = () => {
       if (searchKeyword) {
         query.append('keyword', searchKeyword);
       }
-      const response = await fetchOrThrow(`/api/notifications?${query.toString()}`, { signal });
+      const response = await fetchOrThrow(`api/notifications?${query.toString()}`, { signal });
       const data = await response.json();
       setItems((previous) => (offset ? [...previous, ...data] : data));
       setHasMore(data.length >= pageSize);
@@ -76,7 +76,10 @@ const NotificationsPage = () => {
           {items.map((item) => (
             <TableRow key={item.id}>
               <TableCell>{item.description}</TableCell>
-              <TableCell>{t(prefixString('event', item.type))}</TableCell>
+              <TableCell>
+                {t(prefixString('event', item.type)) ||
+                  (item.type === 'outOfRoute' ? 'Out of route' : item.type)}
+              </TableCell>
               <TableCell>{formatBoolean(item.always, t)}</TableCell>
               <TableCell>{formatList('alarm', item.attributes.alarms)}</TableCell>
               <TableCell>{formatList('notificator', item.notificators)}</TableCell>
@@ -95,7 +98,7 @@ const NotificationsPage = () => {
           )}
         </TableBody>
       </Table>
-      <CollectionFab editPath="/settings/notification" />
+      <AddFab editPath="/settings/notification" />
     </PageLayout>
   );
 };

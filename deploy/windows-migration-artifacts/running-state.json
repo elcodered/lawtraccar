@@ -1,0 +1,9 @@
+{
+  "ProcessId": 892,
+  "ProcessStarted": "2026-12-08T20:22:33.7969154+08:00",
+  "Url": "http://127.0.0.1:8083",
+  "Database": "tracker_rehearsal_20261121",
+  "DeviceListeners": 0,
+  "ExternalNotifications": "disabled; web only",
+  "Status": "running"
+}

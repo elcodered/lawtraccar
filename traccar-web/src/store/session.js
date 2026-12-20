@@ -1,4 +1,5 @@
 import { createSlice } from '@reduxjs/toolkit';
+import { isPositionNewer } from '../common/util/vehicleState';
 
 const { reducer, actions } = createSlice({
   name: 'session',
@@ -38,11 +39,14 @@ const { reducer, actions } = createSlice({
         state.server.attributes['web.liveRouteLength'] ||
         10;
       action.payload.forEach((position) => {
+        if (!isPositionNewer(position, state.positions[position.deviceId])) {
+          return;
+        }
         state.positions[position.deviceId] = position;
         if (liveRoutes !== 'none') {
           const route = state.history[position.deviceId] || [];
           const last = route.at(-1);
-          if (!last || (last[0] !== position.longitude && last[1] !== position.latitude)) {
+          if (!last || last[0] !== position.longitude || last[1] !== position.latitude) {
             state.history[position.deviceId] = [
               ...route.slice(1 - liveRoutesLimit),
               [position.longitude, position.latitude],

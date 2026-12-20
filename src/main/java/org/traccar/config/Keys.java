@@ -614,13 +614,6 @@ public final class Keys {
             List.of(KeyType.CONFIG));
 
     /**
-     * Throttle unknown device database queries when it sends repeated requests.
-     */
-    public static final ConfigKey<Boolean> DATABASE_THROTTLE_UNKNOWN = new BooleanConfigKey(
-            "database.throttleUnknown",
-            List.of(KeyType.CONFIG));
-
-    /**
      * Automatically register unknown devices in the database.
      */
     public static final ConfigKey<Boolean> DATABASE_REGISTER_UNKNOWN = new BooleanConfigKey(
@@ -649,8 +642,9 @@ public final class Keys {
             List.of(KeyType.CONFIG), "\\w{3,15}");
 
     /**
-     * Limit latest position queries to a certain time period in seconds. This is useful for TimescaleDB
-     * to avoid scanning all time chunks. Default value is 7776000 seconds (90 days). Zero value disables the limit.
+     * Limit latest position and device position cache queries to a certain time period in seconds.
+     * Useful for TimescaleDB to avoid scanning all time chunks. Default value is 7776000 seconds (90 days).
+     * Zero value disables the limit.
      */
     public static final ConfigKey<Long> DATABASE_POSITION_PERIOD = new LongConfigKey(
             "database.positionPeriod",
@@ -671,14 +665,12 @@ public final class Keys {
             List.of(KeyType.CONFIG));
 
     /**
-     * If not zero, enable batching of position inserts. The value is the flush interval in milliseconds; positions
-     * accumulated during this window are written as a single JDBC batch. Trades up to this much latency for
-     * higher throughput on busy servers.
+     * Flush interval for position inserts in milliseconds. Set to 0 to write each position immediately.
      */
     public static final ConfigKey<Long> DATABASE_POSITION_BATCH_INTERVAL = new LongConfigKey(
             "database.positionBatchInterval",
             List.of(KeyType.CONFIG),
-            0L);
+            100L);
 
     /**
      * Maximum number of positions written in a single batch. Default value is 100, which is safe across all supported
@@ -689,6 +681,14 @@ public final class Keys {
             "database.positionBatchSize",
             List.of(KeyType.CONFIG),
             100);
+
+    /**
+     * Maximum number of concurrent position batch writers.
+     */
+    public static final ConfigKey<Integer> DATABASE_POSITION_BATCH_THREADS = new IntegerConfigKey(
+            "database.positionBatchThreads",
+            List.of(KeyType.CONFIG),
+            4);
 
     /**
      * Delay processing updates to device status and latest position by this many milliseconds, merging updates
@@ -1066,6 +1066,15 @@ public final class Keys {
             "server.forward.writeTimeout",
             List.of(KeyType.CONFIG),
             5000);
+
+    /**
+     * List of protocols to forward raw data for. If not specified, raw data is forwarded for all protocols.
+     * The value is a comma-separated list of protocol names.
+     * Example value: teltonika,osmand
+     */
+    public static final ConfigKey<String> SERVER_FORWARD_PROTOCOLS = new StringConfigKey(
+            "server.forward.protocols",
+            List.of(KeyType.CONFIG));
 
     /**
      * Connect timeout for the shared HTTP client in milliseconds, used for notifications and other outgoing
@@ -1588,6 +1597,13 @@ public final class Keys {
             List.of(KeyType.CONFIG));
 
     /**
+     * Enable server-side Excel report generation for downloads and email attachments. Disabled by default.
+     */
+    public static final ConfigKey<Boolean> REPORT_EXCEL_ENABLED = new BooleanConfigKey(
+            "report.excel.enabled",
+            List.of(KeyType.CONFIG));
+
+    /**
      * Maximum time period for reports in seconds. Can be useful to prevent users from requesting unreasonably long
      * reports. By default, there is no limit.
      */
@@ -1603,6 +1619,15 @@ public final class Keys {
             "report.maxPositions",
             List.of(KeyType.CONFIG),
             50000);
+
+    /**
+     * Maximum number of rows in a trips or stops report for on-demand geocoding, across all devices.
+     * Larger reports only use stored addresses. Set to 0 to disable report geocoding.
+     */
+    public static final ConfigKey<Integer> REPORT_GEOCODER_LIMIT = new IntegerConfigKey(
+            "report.geocoderLimit",
+            List.of(KeyType.CONFIG),
+            50);
 
     /**
      * Time threshold for fast reports. Fast reports are more efficient, but less accurate and missing some information.
@@ -1741,8 +1766,8 @@ public final class Keys {
             List.of(KeyType.CONFIG, KeyType.DEVICE));
 
     /**
-     * Filter records with fix time in the future. The value is specified in seconds. Records that have fix time more
-     * than the specified number of seconds later than current server time would be filtered out.
+     * Filter records with fix or device time in the future. The value is specified in seconds. Records that have fix
+     * or device time more than the specified number of seconds later than current server time would be filtered out.
      */
     public static final ConfigKey<Long> FILTER_FUTURE = new LongConfigKey(
             "filter.future",
@@ -1750,8 +1775,8 @@ public final class Keys {
             86400L);
 
     /**
-     * Filter records with fix time in the past. The value is specified in seconds. Records that have fix time more
-     * than the specified number of seconds before current server time would be filtered out.
+     * Filter records with fix or device time in the past. The value is specified in seconds. Records that have fix
+     * or device time more than the specified number of seconds before current server time would be filtered out.
      */
     public static final ConfigKey<Long> FILTER_PAST = new LongConfigKey(
             "filter.past",

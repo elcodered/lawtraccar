@@ -5,17 +5,18 @@ import { map } from './core/MapView';
 import { findFonts, geofenceToFeature } from './core/mapUtil';
 import { useAttributePreference } from '../common/util/preferences';
 
-const MapGeofence = () => {
+const MapGeofence = ({ showHidden = false }) => {
   const id = useId();
 
   const theme = useTheme();
 
   const mapGeofences = useAttributePreference('mapGeofences', true);
+  const visible = showHidden || mapGeofences;
 
   const geofences = useSelector((state) => state.geofences.items);
 
   useEffect(() => {
-    if (mapGeofences) {
+    if (visible) {
       map.addSource(id, {
         type: 'geojson',
         data: {
@@ -75,18 +76,18 @@ const MapGeofence = () => {
       };
     }
     return () => {};
-  }, [mapGeofences, id]);
+  }, [visible, id]);
 
   useEffect(() => {
-    if (mapGeofences) {
+    if (visible) {
       map.getSource(id)?.setData({
         type: 'FeatureCollection',
         features: Object.values(geofences)
-          .filter((geofence) => !geofence.attributes.hide)
+          .filter((geofence) => showHidden || !geofence.attributes.hide)
           .map((geofence) => geofenceToFeature(theme, geofence)),
       });
     }
-  }, [mapGeofences, geofences, id, theme]);
+  }, [visible, geofences, id, theme, showHidden]);
 
   return null;
 };

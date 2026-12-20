@@ -3,6 +3,10 @@ import { useMemo } from 'react';
 export default (t) =>
   useMemo(
     () => ({
+      darkMode: {
+        name: t('settingsDarkMode'),
+        type: 'boolean',
+      },
       language: {
         name: t('loginLanguage'),
         type: 'string',
@@ -21,10 +25,6 @@ export default (t) =>
       },
       mapFollow: {
         name: t('deviceFollow'),
-        type: 'boolean',
-      },
-      mapCluster: {
-        name: t('mapClustering'),
         type: 'boolean',
       },
       mapOnSelect: {
@@ -90,6 +90,18 @@ export default (t) =>
       notificationTokens: {
         name: t('attributeNotificationTokens'),
         type: 'string',
+      },
+      'ui.disableStatusCard': {
+        name: t('attributeUiDisableStatusCard'),
+        type: 'boolean',
+      },
+      'ui.disableDeviceList': {
+        name: t('attributeUiDisableDeviceList'),
+        type: 'boolean',
+      },
+      'ui.disableTabs': {
+        name: t('attributeUiDisableTabs'),
+        type: 'boolean',
       },
       'ui.disableSavedCommands': {
         name: t('attributeUiDisableSavedCommands'),

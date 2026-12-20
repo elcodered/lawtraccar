@@ -57,6 +57,7 @@ public class Event extends Message {
     public static final String TYPE_GEOFENCE_ENTER = "geofenceEnter";
     public static final String TYPE_GEOFENCE_EXIT = "geofenceExit";
     public static final String TYPE_GEOFENCE_CROSSED = "geofenceCrossed";
+    public static final String TYPE_OUT_OF_ROUTE = "outOfRoute";
 
     public static final String TYPE_PROXIMITY_ENTER = "proximityEnter";
     public static final String TYPE_PROXIMITY_EXIT = "proximityExit";

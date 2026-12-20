@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useCallback, useEffect } from 'react';
+import { lazy, Suspense, useState, useCallback, useEffect, useMemo } from 'react';
 import { Paper } from '@mui/material';
 import { makeStyles } from 'tss-react/mui';
 import { useTheme } from '@mui/material/styles';
@@ -13,6 +13,12 @@ import EventsDrawer from './EventsDrawer';
 import useFilter from './useFilter';
 import MainToolbar from './MainToolbar';
 import { useAttributePreference } from '../common/util/preferences';
+import useGeofenceAssignments from './useGeofenceAssignments';
+import useActiveRouteAuthorizations from './useActiveRouteAuthorizations';
+import { getAssignedGeofenceIds } from '../common/util/geofenceAssignments';
+import { getRouteClearance } from '../common/util/routeClearance';
+import useFeatures from '../common/util/useFeatures';
+import useDeviceStatuses from './useDeviceStatuses';
 
 const MainMap = lazy(() => import('./MainMap'));
 
@@ -69,21 +75,37 @@ const MainPage = () => {
   const dispatch = useDispatch();
   const theme = useTheme();
 
+  const features = useFeatures();
+
   const desktop = useMediaQuery(theme.breakpoints.up('md'));
 
   const mapOnSelect = useAttributePreference('mapOnSelect', true);
 
   const selectedDeviceId = useSelector((state) => state.devices.selectedId);
   const positions = useSelector((state) => state.session.positions);
+  const geofences = useSelector((state) => state.geofences.items);
+  const userId = useSelector((state) => state.session.user.id);
+  const geofenceAssignments = useGeofenceAssignments();
+  const activeRouteAuthorizations = useActiveRouteAuthorizations();
+  const deviceStatuses = useDeviceStatuses();
   const [filteredPositions, setFilteredPositions] = useState([]);
   const selectedPosition = filteredPositions.find(
     (position) => selectedDeviceId && position.deviceId === selectedDeviceId,
+  );
+  const routeClearance = useMemo(
+    () =>
+      getRouteClearance(
+        selectedPosition,
+        getAssignedGeofenceIds(geofenceAssignments[selectedDeviceId]),
+        geofences,
+      ),
+    [selectedPosition, selectedDeviceId, geofenceAssignments, geofences],
   );
 
   const [filteredDevices, setFilteredDevices] = useState([]);
 
   const [keyword, setKeyword] = useState('');
-  const [filter, setFilter] = usePersistedState('deviceFilter', {
+  const [filter, setFilter] = usePersistedState(`deviceFilter:${userId}`, {
     statuses: [],
     groups: [],
     geofences: [],
@@ -106,10 +128,11 @@ const MainPage = () => {
     keyword,
     filter,
     filterSort,
-    filterMap,
+    filterMap && !features.disableDeviceList,
     positions,
     setFilteredDevices,
     setFilteredPositions,
+    deviceStatuses,
   );
 
   return (
@@ -120,25 +143,30 @@ const MainPage = () => {
             filteredPositions={filteredPositions}
             selectedPosition={selectedPosition}
             onEventsClick={onEventsClick}
+            geofenceAssignments={geofenceAssignments}
+            routeClearance={routeClearance}
           />
         </Suspense>
       )}
       <div className={classes.sidebar}>
-        <Paper square elevation={3} className={classes.header}>
-          <MainToolbar
-            filteredDevices={filteredDevices}
-            devicesOpen={devicesOpen}
-            setDevicesOpen={setDevicesOpen}
-            keyword={keyword}
-            setKeyword={setKeyword}
-            filter={filter}
-            setFilter={setFilter}
-            filterSort={filterSort}
-            setFilterSort={setFilterSort}
-            filterMap={filterMap}
-            setFilterMap={setFilterMap}
-          />
-        </Paper>
+        {!features.disableDeviceList && (
+          <Paper square elevation={3} className={classes.header}>
+            <MainToolbar
+              deviceStatuses={deviceStatuses}
+              filteredDevices={filteredDevices}
+              devicesOpen={devicesOpen}
+              setDevicesOpen={setDevicesOpen}
+              keyword={keyword}
+              setKeyword={setKeyword}
+              filter={filter}
+              setFilter={setFilter}
+              filterSort={filterSort}
+              setFilterSort={setFilterSort}
+              filterMap={filterMap}
+              setFilterMap={setFilterMap}
+            />
+          </Paper>
+        )}
         <div className={classes.middle}>
           {!desktop && (
             <div className={classes.contentMap}>
@@ -147,6 +175,8 @@ const MainPage = () => {
                   filteredPositions={filteredPositions}
                   selectedPosition={selectedPosition}
                   onEventsClick={onEventsClick}
+                  geofenceAssignments={geofenceAssignments}
+                  routeClearance={routeClearance}
                 />
               </Suspense>
             </div>
@@ -156,22 +186,29 @@ const MainPage = () => {
             className={classes.contentList}
             style={devicesOpen ? {} : { visibility: 'hidden' }}
           >
-            <DeviceList devices={filteredDevices} />
+            <DeviceList
+              devices={filteredDevices}
+              geofenceAssignments={geofenceAssignments}
+              activeRouteAuthorizations={activeRouteAuthorizations}
+            />
           </Paper>
         </div>
-        {desktop && (
+        {desktop && !features.disableTabs && (
           <div className={classes.footer}>
             <BottomMenu />
           </div>
         )}
       </div>
       <EventsDrawer open={eventsOpen} onClose={() => setEventsOpen(false)} />
-      {selectedDeviceId && (
+      {selectedDeviceId && !features.disableStatusCard && (
         <StatusCard
           deviceId={selectedDeviceId}
           position={selectedPosition}
+          geofenceAssignment={geofenceAssignments[selectedDeviceId]}
+          routeClearance={routeClearance}
+          routeApproval={activeRouteAuthorizations[selectedDeviceId]}
           onClose={() => dispatch(devicesActions.selectId(null))}
-          desktopPadding={theme.dimensions.drawerWidthDesktop}
+          desktopPadding={features.disableDeviceList ? 0 : theme.dimensions.drawerWidthDesktop}
         />
       )}
     </div>

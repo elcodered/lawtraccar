@@ -1,0 +1,22 @@
+Windows migration rehearsal artifacts
+
+This upload contains PowerShell/SQL scripts, application Liquibase schema XML,
+and small aggregate or schema validation reports from E:\trackerdb\rehearsal.
+No raw table exports, database copies, credential files, runtime binaries,
+DBeaver workspace files, or application logs are included.
+
+These scripts were written for the Windows November 21, 2026 rehearsal.
+They contain Windows paths, a fixed rehearsal database name, source-specific
+counts and some source-specific sequence checks. They are review material;
+they must be adapted before use with a fresh production recovery copy.
+Referenced credential files and staging CSVs are intentionally not supplied.
+
+The November source has no TC_ROUTE_AUTHORIZATIONS table. The target schema
+creates an empty one. The old rehearsal database is not a final cutover source.
+
+Reports are snapshots from different stages. The smoke-test report describes
+its test process being stopped; running-state.json describes a later Windows
+restart. This upload does not start or modify production services or databases.
+
+SHA256SUMS lists every uploaded payload file except SHA256SUMS itself.
+Verify from this directory using: sha256sum -c SHA256SUMS

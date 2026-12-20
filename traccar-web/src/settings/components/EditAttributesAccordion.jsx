@@ -20,18 +20,12 @@ import AddIcon from '@mui/icons-material/Add';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import AddAttributeDialog from './AddAttributeDialog';
 import { useTranslation } from '../../common/components/LocalizationProvider';
-import { useAttributePreference } from '../../common/util/preferences';
+import useAttributeUnits from '../../common/util/useAttributeUnits';
 import {
-  distanceFromMeters,
-  distanceToMeters,
-  distanceUnitString,
-  speedFromKnots,
-  speedToKnots,
-  speedUnitString,
-  volumeFromLiters,
-  volumeToLiters,
-  volumeUnitString,
-} from '../../common/util/converter';
+  attributeFromRaw,
+  attributeToRaw,
+  attributeUnitString,
+} from '../../common/util/attributeUnits';
 import useFeatures from '../../common/util/useFeatures';
 import useSettingsStyles from '../common/useSettingsStyles';
 
@@ -47,28 +41,18 @@ const EditAttributesAccordion = ({
 
   const features = useFeatures();
 
-  const speedUnit = useAttributePreference('speedUnit');
-  const distanceUnit = useAttributePreference('distanceUnit');
-  const volumeUnit = useAttributePreference('volumeUnit');
+  const units = useAttributeUnits();
 
   const [addDialogShown, setAddDialogShown] = useState(false);
+  const [numberDrafts, setNumberDrafts] = useState({});
 
   const updateAttribute = (key, value, type, dataType) => {
     const updatedAttributes = { ...attributes };
-    switch (dataType) {
-      case 'speed':
-        updatedAttributes[key] = speedToKnots(Number(value), speedUnit);
-        break;
-      case 'distance':
-        updatedAttributes[key] = distanceToMeters(Number(value), distanceUnit);
-        break;
-      case 'volume':
-        updatedAttributes[key] = volumeToLiters(Number(value), volumeUnit);
-        break;
-      default:
-        updatedAttributes[key] = type === 'number' ? Number(value) : value;
-        break;
-    }
+    updatedAttributes[key] = attributeToRaw(
+      type === 'number' ? Number(value) : value,
+      dataType,
+      units,
+    );
     setAttributes(updatedAttributes);
   };
 
@@ -76,21 +60,36 @@ const EditAttributesAccordion = ({
     const updatedAttributes = { ...attributes };
     delete updatedAttributes[key];
     setAttributes(updatedAttributes);
+    setNumberDrafts((drafts) => {
+      const updatedDrafts = { ...drafts };
+      delete updatedDrafts[key];
+      return updatedDrafts;
+    });
+  };
+
+  const updateNumberDraft = (key, value, type, dataType) => {
+    setNumberDrafts((drafts) => ({ ...drafts, [key]: value }));
+    if (value !== '' && Number.isFinite(Number(value))) {
+      updateAttribute(key, value, type, dataType);
+    }
+  };
+
+  const finishNumberDraft = (key, type, dataType) => {
+    if (numberDrafts[key] === '') {
+      updateAttribute(key, 0, type, dataType);
+    }
+    setNumberDrafts((drafts) => {
+      const updatedDrafts = { ...drafts };
+      delete updatedDrafts[key];
+      return updatedDrafts;
+    });
   };
 
   const getAttributeName = (key, dataType) => {
     const definition = definitions[key];
     const name = definition ? definition.name : key;
-    switch (dataType) {
-      case 'speed':
-        return `${name} (${speedUnitString(speedUnit, t)})`;
-      case 'distance':
-        return `${name} (${distanceUnitString(distanceUnit, t)})`;
-      case 'volume':
-        return `${name} (${volumeUnitString(volumeUnit, t)})`;
-      default:
-        return name;
-    }
+    const unit = attributeUnitString(dataType, units, t);
+    return unit ? `${name} (${unit})` : name;
   };
 
   const getAttributeType = (value) => {
@@ -108,21 +107,7 @@ const EditAttributesAccordion = ({
     return definition && definition.dataType;
   };
 
-  const getDisplayValue = (value, dataType) => {
-    if (value) {
-      switch (dataType) {
-        case 'speed':
-          return speedFromKnots(value, speedUnit);
-        case 'distance':
-          return distanceFromMeters(value, distanceUnit);
-        case 'volume':
-          return volumeFromLiters(value, volumeUnit);
-        default:
-          return value;
-      }
-    }
-    return '';
-  };
+  const getDisplayValue = (value, dataType) => attributeFromRaw(value, dataType, units) ?? '';
 
   const convertToList = (attributes) => {
     const booleanList = [];
@@ -213,8 +198,19 @@ const EditAttributesAccordion = ({
               <OutlinedInput
                 label={getAttributeName(key, dataType)}
                 type={type === 'number' ? 'number' : 'text'}
-                value={getDisplayValue(value, dataType)}
-                onChange={(e) => updateAttribute(key, e.target.value, type, dataType)}
+                value={
+                  type === 'number'
+                    ? (numberDrafts[key] ?? getDisplayValue(value, dataType))
+                    : getDisplayValue(value, dataType)
+                }
+                onChange={(e) =>
+                  type === 'number'
+                    ? updateNumberDraft(key, e.target.value, type, dataType)
+                    : updateAttribute(key, e.target.value, type, dataType)
+                }
+                onBlur={
+                  type === 'number' ? () => finishNumberDraft(key, type, dataType) : undefined
+                }
                 autoFocus={focusAttribute === key}
                 endAdornment={
                   <InputAdornment position="end">

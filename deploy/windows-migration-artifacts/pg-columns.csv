@@ -1,0 +1,275 @@
+table_name,column_name,ordinal_position,data_type,character_maximum_length,is_nullable,is_identity
+databasechangelog,id,1,character varying,255,NO,NO
+databasechangelog,author,2,character varying,255,NO,NO
+databasechangelog,filename,3,character varying,255,NO,NO
+databasechangelog,dateexecuted,4,timestamp without time zone,,NO,NO
+databasechangelog,orderexecuted,5,integer,,NO,NO
+databasechangelog,exectype,6,character varying,10,NO,NO
+databasechangelog,md5sum,7,character varying,35,YES,NO
+databasechangelog,description,8,character varying,255,YES,NO
+databasechangelog,comments,9,character varying,255,YES,NO
+databasechangelog,tag,10,character varying,255,YES,NO
+databasechangelog,liquibase,11,character varying,20,YES,NO
+databasechangelog,contexts,12,character varying,255,YES,NO
+databasechangelog,labels,13,character varying,255,YES,NO
+databasechangelog,deployment_id,14,character varying,10,YES,NO
+databasechangeloglock,id,1,integer,,NO,NO
+databasechangeloglock,locked,2,boolean,,NO,NO
+databasechangeloglock,lockgranted,3,timestamp without time zone,,YES,NO
+databasechangeloglock,lockedby,4,character varying,255,YES,NO
+tc_actions,id,1,integer,,NO,YES
+tc_actions,actiontime,2,timestamp without time zone,,NO,NO
+tc_actions,address,3,character varying,48,YES,NO
+tc_actions,userid,4,bigint,,YES,NO
+tc_actions,actiontype,5,character varying,32,NO,NO
+tc_actions,objecttype,6,character varying,32,YES,NO
+tc_actions,objectid,7,bigint,,YES,NO
+tc_actions,attributes,8,character varying,4000,NO,NO
+tc_attributes,id,1,integer,,NO,YES
+tc_attributes,description,2,character varying,4000,NO,NO
+tc_attributes,type,3,character varying,128,NO,NO
+tc_attributes,attribute,4,character varying,128,NO,NO
+tc_attributes,expression,5,character varying,4000,NO,NO
+tc_attributes,priority,6,integer,,NO,NO
+tc_calendars,id,1,integer,,NO,YES
+tc_calendars,name,2,character varying,128,NO,NO
+tc_calendars,data,3,bytea,,NO,NO
+tc_calendars,attributes,4,character varying,4000,NO,NO
+tc_commands,id,1,integer,,NO,YES
+tc_commands,description,2,character varying,4000,NO,NO
+tc_commands,type,3,character varying,128,NO,NO
+tc_commands,textchannel,4,boolean,,NO,NO
+tc_commands,attributes,5,character varying,4000,NO,NO
+tc_commands_queue,id,1,integer,,NO,YES
+tc_commands_queue,deviceid,2,integer,,NO,NO
+tc_commands_queue,type,4,character varying,128,NO,NO
+tc_commands_queue,textchannel,5,boolean,,NO,NO
+tc_commands_queue,attributes,6,character varying,4000,NO,NO
+tc_device_attribute,deviceid,1,integer,,NO,NO
+tc_device_attribute,attributeid,2,integer,,NO,NO
+tc_device_command,deviceid,1,integer,,NO,NO
+tc_device_command,commandid,2,integer,,NO,NO
+tc_device_device,deviceid,1,integer,,NO,NO
+tc_device_device,linkeddeviceid,2,integer,,NO,NO
+tc_device_driver,deviceid,1,integer,,NO,NO
+tc_device_driver,driverid,2,integer,,NO,NO
+tc_device_geofence,deviceid,1,integer,,NO,NO
+tc_device_geofence,geofenceid,2,integer,,NO,NO
+tc_device_maintenance,deviceid,1,integer,,NO,NO
+tc_device_maintenance,maintenanceid,2,integer,,NO,NO
+tc_device_notification,deviceid,1,integer,,NO,NO
+tc_device_notification,notificationid,2,integer,,NO,NO
+tc_device_order,deviceid,1,integer,,NO,NO
+tc_device_order,orderid,2,integer,,NO,NO
+tc_device_report,deviceid,1,integer,,NO,NO
+tc_device_report,reportid,2,integer,,NO,NO
+tc_devices,id,1,integer,,NO,YES
+tc_devices,name,2,character varying,128,NO,NO
+tc_devices,uniqueid,3,character varying,128,NO,NO
+tc_devices,lastupdate,4,timestamp without time zone,,YES,NO
+tc_devices,positionid,5,bigint,,YES,NO
+tc_devices,groupid,6,integer,,YES,NO
+tc_devices,attributes,7,character varying,4000,YES,NO
+tc_devices,phone,8,character varying,128,YES,NO
+tc_devices,model,9,character varying,128,YES,NO
+tc_devices,contact,10,character varying,512,YES,NO
+tc_devices,category,11,character varying,128,YES,NO
+tc_devices,disabled,12,boolean,,YES,NO
+tc_devices,status,13,character,8,YES,NO
+tc_devices,expirationtime,15,timestamp without time zone,,YES,NO
+tc_devices,motionstate,16,boolean,,YES,NO
+tc_devices,motiontime,17,timestamp without time zone,,YES,NO
+tc_devices,motiondistance,18,double precision,,YES,NO
+tc_devices,overspeedstate,19,boolean,,YES,NO
+tc_devices,overspeedtime,20,timestamp without time zone,,YES,NO
+tc_devices,overspeedgeofenceid,21,bigint,,YES,NO
+tc_devices,motionstreak,22,boolean,,YES,NO
+tc_devices,calendarid,23,integer,,YES,NO
+tc_devices,motionpositionid,24,bigint,,YES,NO
+tc_devices,motionlatitude,25,double precision,,YES,NO
+tc_devices,motionlongitude,26,double precision,,YES,NO
+tc_drivers,id,1,integer,,NO,YES
+tc_drivers,name,2,character varying,128,NO,NO
+tc_drivers,uniqueid,3,character varying,128,NO,NO
+tc_drivers,attributes,4,character varying,4000,NO,NO
+tc_events,id,1,integer,,NO,YES
+tc_events,type,2,character varying,128,NO,NO
+tc_events,eventtime,3,timestamp without time zone,,NO,NO
+tc_events,deviceid,4,integer,,YES,NO
+tc_events,positionid,5,integer,,YES,NO
+tc_events,geofenceid,6,integer,,YES,NO
+tc_events,attributes,7,character varying,4000,YES,NO
+tc_events,maintenanceid,8,integer,,YES,NO
+tc_geofences,id,1,integer,,NO,YES
+tc_geofences,name,2,character varying,128,NO,NO
+tc_geofences,description,3,character varying,128,YES,NO
+tc_geofences,area,4,text,,NO,NO
+tc_geofences,attributes,5,character varying,4000,YES,NO
+tc_geofences,calendarid,6,integer,,YES,NO
+tc_group_attribute,groupid,1,integer,,NO,NO
+tc_group_attribute,attributeid,2,integer,,NO,NO
+tc_group_command,groupid,1,integer,,NO,NO
+tc_group_command,commandid,2,integer,,NO,NO
+tc_group_driver,groupid,1,integer,,NO,NO
+tc_group_driver,driverid,2,integer,,NO,NO
+tc_group_geofence,groupid,1,integer,,NO,NO
+tc_group_geofence,geofenceid,2,integer,,NO,NO
+tc_group_maintenance,groupid,1,integer,,NO,NO
+tc_group_maintenance,maintenanceid,2,integer,,NO,NO
+tc_group_notification,groupid,1,integer,,NO,NO
+tc_group_notification,notificationid,2,integer,,NO,NO
+tc_group_order,groupid,1,integer,,NO,NO
+tc_group_order,orderid,2,integer,,NO,NO
+tc_group_report,groupid,1,integer,,NO,NO
+tc_group_report,reportid,2,integer,,NO,NO
+tc_groups,id,1,integer,,NO,YES
+tc_groups,name,2,character varying,128,NO,NO
+tc_groups,groupid,3,integer,,YES,NO
+tc_groups,attributes,4,character varying,4000,YES,NO
+tc_keystore,id,1,integer,,NO,YES
+tc_keystore,publickey,2,bytea,,NO,NO
+tc_keystore,privatekey,3,bytea,,NO,NO
+tc_maintenances,id,1,integer,,NO,YES
+tc_maintenances,name,2,character varying,4000,NO,NO
+tc_maintenances,type,3,character varying,128,NO,NO
+tc_maintenances,start,4,double precision,,NO,NO
+tc_maintenances,period,5,double precision,,NO,NO
+tc_maintenances,attributes,6,character varying,4000,NO,NO
+tc_notifications,id,1,integer,,NO,YES
+tc_notifications,type,2,character varying,128,NO,NO
+tc_notifications,attributes,3,character varying,4000,YES,NO
+tc_notifications,always,4,boolean,,NO,NO
+tc_notifications,calendarid,5,integer,,YES,NO
+tc_notifications,notificators,6,character varying,128,YES,NO
+tc_notifications,commandid,7,integer,,YES,NO
+tc_notifications,description,8,character varying,4000,YES,NO
+tc_orders,id,1,integer,,NO,YES
+tc_orders,uniqueid,2,character varying,128,NO,NO
+tc_orders,description,3,character varying,512,YES,NO
+tc_orders,fromaddress,4,character varying,512,YES,NO
+tc_orders,toaddress,5,character varying,512,YES,NO
+tc_orders,attributes,6,character varying,4000,NO,NO
+tc_positions,id,1,integer,,NO,YES
+tc_positions,protocol,2,character varying,128,YES,NO
+tc_positions,deviceid,3,integer,,NO,NO
+tc_positions,servertime,4,timestamp without time zone,,NO,NO
+tc_positions,devicetime,5,timestamp without time zone,,NO,NO
+tc_positions,fixtime,6,timestamp without time zone,,NO,NO
+tc_positions,valid,7,boolean,,NO,NO
+tc_positions,latitude,8,double precision,,NO,NO
+tc_positions,longitude,9,double precision,,NO,NO
+tc_positions,altitude,10,double precision,,NO,NO
+tc_positions,speed,11,double precision,,NO,NO
+tc_positions,course,12,double precision,,NO,NO
+tc_positions,address,13,character varying,512,YES,NO
+tc_positions,attributes,14,character varying,4000,YES,NO
+tc_positions,accuracy,15,double precision,,NO,NO
+tc_positions,network,16,character varying,4000,YES,NO
+tc_positions,geofenceids,17,character varying,128,YES,NO
+tc_protocols,id,1,integer,,NO,YES
+tc_protocols,protocol,2,character varying,128,NO,NO
+tc_protocols,port,3,integer,,NO,NO
+tc_protocols,transport,4,character varying,16,NO,NO
+tc_reports,id,1,integer,,NO,YES
+tc_reports,type,2,character varying,32,NO,NO
+tc_reports,description,3,character varying,128,NO,NO
+tc_reports,calendarid,4,integer,,NO,NO
+tc_reports,attributes,5,character varying,4000,NO,NO
+tc_revoked_tokens,id,1,bigint,,NO,NO
+tc_route_authorizations,id,1,integer,,NO,YES
+tc_route_authorizations,deviceid,2,integer,,NO,NO
+tc_route_authorizations,drivername,3,character varying,128,NO,NO
+tc_route_authorizations,purpose,4,character varying,32,NO,NO
+tc_route_authorizations,destination,5,character varying,255,NO,NO
+tc_route_authorizations,contactmethod,6,character varying,16,NO,NO
+tc_route_authorizations,starttime,7,timestamp without time zone,,NO,NO
+tc_route_authorizations,endtime,8,timestamp without time zone,,NO,NO
+tc_route_authorizations,status,9,character varying,16,NO,NO
+tc_route_authorizations,approvalnote,10,character varying,500,YES,NO
+tc_route_authorizations,approvedby,11,integer,,NO,NO
+tc_route_authorizations,approvedat,12,timestamp without time zone,,NO,NO
+tc_route_authorizations,cancelledby,13,integer,,NO,NO
+tc_route_authorizations,cancelledat,14,timestamp without time zone,,YES,NO
+tc_route_authorizations,cancellationreason,15,character varying,500,YES,NO
+tc_servers,id,1,integer,,NO,YES
+tc_servers,registration,2,boolean,,NO,NO
+tc_servers,latitude,3,double precision,,NO,NO
+tc_servers,longitude,4,double precision,,NO,NO
+tc_servers,zoom,5,integer,,NO,NO
+tc_servers,map,6,character varying,128,YES,NO
+tc_servers,bingkey,7,character varying,128,YES,NO
+tc_servers,mapurl,8,character varying,512,YES,NO
+tc_servers,readonly,9,boolean,,NO,NO
+tc_servers,attributes,11,character varying,4000,YES,NO
+tc_servers,forcesettings,12,boolean,,NO,NO
+tc_servers,coordinateformat,13,character varying,128,YES,NO
+tc_servers,devicereadonly,14,boolean,,YES,NO
+tc_servers,limitcommands,15,boolean,,YES,NO
+tc_servers,poilayer,16,character varying,512,YES,NO
+tc_servers,announcement,17,character varying,4000,YES,NO
+tc_servers,disablereports,18,boolean,,YES,NO
+tc_servers,overlayurl,19,character varying,512,YES,NO
+tc_servers,fixedemail,20,boolean,,YES,NO
+tc_statistics,id,1,integer,,NO,YES
+tc_statistics,capturetime,2,timestamp without time zone,,NO,NO
+tc_statistics,activeusers,3,integer,,NO,NO
+tc_statistics,activedevices,4,integer,,NO,NO
+tc_statistics,requests,5,integer,,NO,NO
+tc_statistics,messagesreceived,6,integer,,NO,NO
+tc_statistics,messagesstored,7,integer,,NO,NO
+tc_statistics,attributes,8,character varying,4096,NO,NO
+tc_statistics,mailsent,9,integer,,NO,NO
+tc_statistics,smssent,10,integer,,NO,NO
+tc_statistics,geocoderrequests,11,integer,,NO,NO
+tc_statistics,geolocationrequests,12,integer,,NO,NO
+tc_statistics,protocols,13,character varying,4096,YES,NO
+tc_user_attribute,userid,1,integer,,NO,NO
+tc_user_attribute,attributeid,2,integer,,NO,NO
+tc_user_calendar,userid,1,integer,,NO,NO
+tc_user_calendar,calendarid,2,integer,,NO,NO
+tc_user_command,userid,1,integer,,NO,NO
+tc_user_command,commandid,2,integer,,NO,NO
+tc_user_device,userid,1,integer,,NO,NO
+tc_user_device,deviceid,2,integer,,NO,NO
+tc_user_driver,userid,1,integer,,NO,NO
+tc_user_driver,driverid,2,integer,,NO,NO
+tc_user_geofence,userid,1,integer,,NO,NO
+tc_user_geofence,geofenceid,2,integer,,NO,NO
+tc_user_group,userid,1,integer,,NO,NO
+tc_user_group,groupid,2,integer,,NO,NO
+tc_user_maintenance,userid,1,integer,,NO,NO
+tc_user_maintenance,maintenanceid,2,integer,,NO,NO
+tc_user_notification,userid,1,integer,,NO,NO
+tc_user_notification,notificationid,2,integer,,NO,NO
+tc_user_order,userid,1,integer,,NO,NO
+tc_user_order,orderid,2,integer,,NO,NO
+tc_user_report,userid,1,integer,,NO,NO
+tc_user_report,reportid,2,integer,,NO,NO
+tc_user_user,userid,1,integer,,NO,NO
+tc_user_user,manageduserid,2,integer,,NO,NO
+tc_users,id,1,integer,,NO,YES
+tc_users,name,2,character varying,128,NO,NO
+tc_users,email,3,character varying,128,NO,NO
+tc_users,hashedpassword,4,character varying,128,YES,NO
+tc_users,salt,5,character varying,128,YES,NO
+tc_users,readonly,6,boolean,,NO,NO
+tc_users,administrator,7,boolean,,YES,NO
+tc_users,map,8,character varying,128,YES,NO
+tc_users,latitude,9,double precision,,NO,NO
+tc_users,longitude,10,double precision,,NO,NO
+tc_users,zoom,11,integer,,NO,NO
+tc_users,attributes,13,character varying,4000,YES,NO
+tc_users,coordinateformat,14,character varying,128,YES,NO
+tc_users,disabled,15,boolean,,YES,NO
+tc_users,expirationtime,16,timestamp without time zone,,YES,NO
+tc_users,devicelimit,17,integer,,YES,NO
+tc_users,userlimit,19,integer,,YES,NO
+tc_users,devicereadonly,20,boolean,,YES,NO
+tc_users,phone,21,character varying,128,YES,NO
+tc_users,limitcommands,22,boolean,,YES,NO
+tc_users,login,23,character varying,128,YES,NO
+tc_users,poilayer,24,character varying,512,YES,NO
+tc_users,disablereports,25,boolean,,YES,NO
+tc_users,fixedemail,26,boolean,,YES,NO
+tc_users,totpkey,27,character varying,64,YES,NO
+tc_users,temporary,28,boolean,,YES,NO

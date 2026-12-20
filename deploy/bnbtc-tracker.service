@@ -1,0 +1,24 @@
+[Unit]
+Description=BNBTC Tracker Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=bnbtc-tracker
+Group=bnbtc-tracker
+WorkingDirectory=/opt/bnbtc-tracker
+EnvironmentFile=-/etc/bnbtc-tracker/telegram.env
+ExecStart=/usr/bin/java -jar /opt/bnbtc-tracker/tracker-server.jar /etc/bnbtc-tracker/traccar.xml
+Restart=on-failure
+RestartSec=5
+SuccessExitStatus=143
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/bnbtc-tracker
+
+[Install]
+WantedBy=multi-user.target

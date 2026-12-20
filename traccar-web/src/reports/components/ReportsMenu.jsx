@@ -12,6 +12,7 @@ import RouteIcon from '@mui/icons-material/Route';
 import EventRepeatIcon from '@mui/icons-material/EventRepeat';
 import NotesIcon from '@mui/icons-material/Notes';
 import VerifiedUserIcon from '@mui/icons-material/VerifiedUser';
+import LeaderboardRoundedIcon from '@mui/icons-material/LeaderboardRounded';
 import { useLocation } from 'react-router-dom';
 import { useTranslation } from '../../common/components/LocalizationProvider';
 import { useAdministrator, useRestriction } from '../../common/util/permissions';
@@ -33,7 +34,7 @@ const ReportsMenu = () => {
     }
     const params = new URLSearchParams();
     if (path === '/reports/chart' || path === '/reports/route' || path === '/replay') {
-      const [firstDeviceId] = deviceIds;
+      const firstDeviceId = deviceIds.find((deviceId) => deviceId !== 'all');
       if (firstDeviceId != null) {
         params.append('deviceId', firstDeviceId);
       }
@@ -71,6 +72,12 @@ const ReportsMenu = () => {
           link={buildLink('/reports/trips')}
           icon={<PlayCircleFilledIcon />}
           selected={location.pathname === '/reports/trips'}
+        />
+        <MenuItem
+          title={t('reportTripsRanking') || 'Trips Ranking'}
+          link={buildLink('/reports/trips-ranking')}
+          icon={<LeaderboardRoundedIcon />}
+          selected={location.pathname === '/reports/trips-ranking'}
         />
         <MenuItem
           title={t('reportStops')}
@@ -119,7 +126,9 @@ const ReportsMenu = () => {
             title={t('statisticsTitle')}
             link="/reports/statistics"
             icon={<BarChartIcon />}
-            selected={location.pathname === '/reports/statistics'}
+            selected={['/reports/statistics', '/reports/device-statistics'].includes(
+              location.pathname,
+            )}
           />
         )}
         {admin && (

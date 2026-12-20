@@ -1,0 +1,8 @@
+{
+  "Status": "passed",
+  "Database": "tracker_rehearsal_20261121",
+  "WebListener": "127.0.0.1:8083",
+  "DeviceListeners": 0,
+  "Frontend": "API smoke test only; web UI assets were not downloaded",
+  "StoppedAfterTest": true
+}

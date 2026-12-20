@@ -1,0 +1,10 @@
+{
+  "database": "skyprotracker_prod",
+  "source_bytes": 33762664448,
+  "source_tables": 51,
+  "validated_tables": 51,
+  "identity_sequences": 21,
+  "route_authorizations": 3,
+  "postgres_bytes": 24414017215,
+  "free_bytes": 85334167552
+}

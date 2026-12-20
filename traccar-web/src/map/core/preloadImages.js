@@ -76,7 +76,7 @@ const theme = createTheme({
   },
 });
 
-export default async () => {
+const loadMapImages = async () => {
   const background = await loadImage(backgroundSvg);
   mapImages.background = await prepareIcon(background);
   mapImages.direction = await prepareIcon(await loadImage(directionSvg));
@@ -102,4 +102,13 @@ export default async () => {
       await Promise.all(results);
     }),
   );
+};
+
+let preloadPromise;
+
+export default () => {
+  if (!preloadPromise) {
+    preloadPromise = loadMapImages();
+  }
+  return preloadPromise;
 };

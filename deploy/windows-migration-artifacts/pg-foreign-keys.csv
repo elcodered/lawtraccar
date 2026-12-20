@@ -1,0 +1,67 @@
+child,parent,conname,condeferrable,condeferred,definition
+tc_commands_queue,tc_devices,fk_commands_queue_deviceid,f,f,FOREIGN KEY (deviceid) REFERENCES tc_devices(id) ON DELETE CASCADE
+tc_device_attribute,tc_attributes,fk_user_device_attribute_attributeid,f,f,FOREIGN KEY (attributeid) REFERENCES tc_attributes(id) ON DELETE CASCADE
+tc_device_attribute,tc_devices,fk_user_device_attribute_deviceid,f,f,FOREIGN KEY (deviceid) REFERENCES tc_devices(id) ON DELETE CASCADE
+tc_device_command,tc_commands,fk_device_command_commandid,f,f,FOREIGN KEY (commandid) REFERENCES tc_commands(id) ON DELETE CASCADE
+tc_device_command,tc_devices,fk_device_command_deviceid,f,f,FOREIGN KEY (deviceid) REFERENCES tc_devices(id) ON DELETE CASCADE
+tc_device_device,tc_devices,fk_device_device_deviceid,f,f,FOREIGN KEY (deviceid) REFERENCES tc_devices(id) ON DELETE CASCADE
+tc_device_device,tc_devices,fk_device_device_linkeddeviceid,f,f,FOREIGN KEY (linkeddeviceid) REFERENCES tc_devices(id) ON DELETE CASCADE
+tc_device_driver,tc_devices,fk_device_driver_deviceid,f,f,FOREIGN KEY (deviceid) REFERENCES tc_devices(id) ON DELETE CASCADE
+tc_device_driver,tc_drivers,fk_device_driver_driverid,f,f,FOREIGN KEY (driverid) REFERENCES tc_drivers(id) ON DELETE CASCADE
+tc_device_geofence,tc_devices,fk_device_geofence_deviceid,f,f,FOREIGN KEY (deviceid) REFERENCES tc_devices(id) ON DELETE CASCADE
+tc_device_geofence,tc_geofences,fk_device_geofence_geofenceid,f,f,FOREIGN KEY (geofenceid) REFERENCES tc_geofences(id) ON DELETE CASCADE
+tc_device_maintenance,tc_devices,fk_device_maintenance_deviceid,f,f,FOREIGN KEY (deviceid) REFERENCES tc_devices(id) ON DELETE CASCADE
+tc_device_maintenance,tc_maintenances,fk_device_maintenance_maintenanceid,f,f,FOREIGN KEY (maintenanceid) REFERENCES tc_maintenances(id) ON DELETE CASCADE
+tc_device_notification,tc_devices,fk_device_notification_deviceid,f,f,FOREIGN KEY (deviceid) REFERENCES tc_devices(id) ON DELETE CASCADE
+tc_device_notification,tc_notifications,fk_device_notification_notificationid,f,f,FOREIGN KEY (notificationid) REFERENCES tc_notifications(id) ON DELETE CASCADE
+tc_device_order,tc_devices,fk_device_order_deviceid,f,f,FOREIGN KEY (deviceid) REFERENCES tc_devices(id) ON DELETE CASCADE
+tc_device_order,tc_orders,fk_device_order_orderid,f,f,FOREIGN KEY (orderid) REFERENCES tc_orders(id) ON DELETE CASCADE
+tc_device_report,tc_devices,fk_device_report_deviceid,f,f,FOREIGN KEY (deviceid) REFERENCES tc_devices(id) ON DELETE CASCADE
+tc_device_report,tc_reports,fk_device_report_reportid,f,f,FOREIGN KEY (reportid) REFERENCES tc_reports(id) ON DELETE CASCADE
+tc_devices,tc_calendars,fk_devices_calendarid,f,f,FOREIGN KEY (calendarid) REFERENCES tc_calendars(id) ON UPDATE RESTRICT ON DELETE SET NULL
+tc_devices,tc_groups,fk_devices_groupid,f,f,FOREIGN KEY (groupid) REFERENCES tc_groups(id) ON DELETE SET NULL
+tc_geofences,tc_calendars,fk_geofence_calendar_calendarid,f,f,FOREIGN KEY (calendarid) REFERENCES tc_calendars(id) ON DELETE SET NULL
+tc_group_attribute,tc_attributes,fk_group_attribute_attributeid,f,f,FOREIGN KEY (attributeid) REFERENCES tc_attributes(id) ON DELETE CASCADE
+tc_group_attribute,tc_groups,fk_group_attribute_groupid,f,f,FOREIGN KEY (groupid) REFERENCES tc_groups(id) ON DELETE CASCADE
+tc_group_command,tc_commands,fk_group_command_commandid,f,f,FOREIGN KEY (commandid) REFERENCES tc_commands(id) ON DELETE CASCADE
+tc_group_command,tc_groups,fk_group_command_groupid,f,f,FOREIGN KEY (groupid) REFERENCES tc_groups(id) ON DELETE CASCADE
+tc_group_driver,tc_drivers,fk_group_driver_driverid,f,f,FOREIGN KEY (driverid) REFERENCES tc_drivers(id) ON DELETE CASCADE
+tc_group_driver,tc_groups,fk_group_driver_groupid,f,f,FOREIGN KEY (groupid) REFERENCES tc_groups(id) ON DELETE CASCADE
+tc_group_geofence,tc_geofences,fk_group_geofence_geofenceid,f,f,FOREIGN KEY (geofenceid) REFERENCES tc_geofences(id) ON DELETE CASCADE
+tc_group_geofence,tc_groups,fk_group_geofence_groupid,f,f,FOREIGN KEY (groupid) REFERENCES tc_groups(id) ON DELETE CASCADE
+tc_group_maintenance,tc_groups,fk_group_maintenance_groupid,f,f,FOREIGN KEY (groupid) REFERENCES tc_groups(id) ON DELETE CASCADE
+tc_group_maintenance,tc_maintenances,fk_group_maintenance_maintenanceid,f,f,FOREIGN KEY (maintenanceid) REFERENCES tc_maintenances(id) ON DELETE CASCADE
+tc_group_notification,tc_groups,fk_group_notification_groupid,f,f,FOREIGN KEY (groupid) REFERENCES tc_groups(id) ON DELETE CASCADE
+tc_group_notification,tc_notifications,fk_group_notification_notificationid,f,f,FOREIGN KEY (notificationid) REFERENCES tc_notifications(id) ON DELETE CASCADE
+tc_group_order,tc_groups,fk_group_order_groupid,f,f,FOREIGN KEY (groupid) REFERENCES tc_groups(id) ON DELETE CASCADE
+tc_group_order,tc_orders,fk_group_order_orderid,f,f,FOREIGN KEY (orderid) REFERENCES tc_orders(id) ON DELETE CASCADE
+tc_group_report,tc_groups,fk_group_report_groupid,f,f,FOREIGN KEY (groupid) REFERENCES tc_groups(id) ON DELETE CASCADE
+tc_group_report,tc_reports,fk_group_report_reportid,f,f,FOREIGN KEY (reportid) REFERENCES tc_reports(id) ON DELETE CASCADE
+tc_groups,tc_groups,fk_groups_groupid,f,f,FOREIGN KEY (groupid) REFERENCES tc_groups(id) ON UPDATE RESTRICT ON DELETE SET NULL
+tc_notifications,tc_calendars,fk_notification_calendar_calendarid,f,f,FOREIGN KEY (calendarid) REFERENCES tc_calendars(id) ON UPDATE RESTRICT ON DELETE SET NULL
+tc_notifications,tc_commands,fk_notifications_commandid,f,f,FOREIGN KEY (commandid) REFERENCES tc_commands(id) ON DELETE CASCADE
+tc_reports,tc_calendars,fk_reports_calendarid,f,f,FOREIGN KEY (calendarid) REFERENCES tc_calendars(id) ON DELETE CASCADE
+tc_user_attribute,tc_attributes,fk_user_attribute_attributeid,f,f,FOREIGN KEY (attributeid) REFERENCES tc_attributes(id) ON DELETE CASCADE
+tc_user_attribute,tc_users,fk_user_attribute_userid,f,f,FOREIGN KEY (userid) REFERENCES tc_users(id) ON DELETE CASCADE
+tc_user_calendar,tc_calendars,fk_user_calendar_calendarid,f,f,FOREIGN KEY (calendarid) REFERENCES tc_calendars(id) ON DELETE CASCADE
+tc_user_calendar,tc_users,fk_user_calendar_userid,f,f,FOREIGN KEY (userid) REFERENCES tc_users(id) ON DELETE CASCADE
+tc_user_command,tc_commands,fk_user_command_commandid,f,f,FOREIGN KEY (commandid) REFERENCES tc_commands(id) ON DELETE CASCADE
+tc_user_command,tc_users,fk_user_command_userid,f,f,FOREIGN KEY (userid) REFERENCES tc_users(id) ON DELETE CASCADE
+tc_user_device,tc_devices,fk_user_device_deviceid,f,f,FOREIGN KEY (deviceid) REFERENCES tc_devices(id) ON DELETE CASCADE
+tc_user_device,tc_users,fk_user_device_userid,f,f,FOREIGN KEY (userid) REFERENCES tc_users(id) ON DELETE CASCADE
+tc_user_driver,tc_drivers,fk_user_driver_driverid,f,f,FOREIGN KEY (driverid) REFERENCES tc_drivers(id) ON DELETE CASCADE
+tc_user_driver,tc_users,fk_user_driver_userid,f,f,FOREIGN KEY (userid) REFERENCES tc_users(id) ON DELETE CASCADE
+tc_user_geofence,tc_geofences,fk_user_geofence_geofenceid,f,f,FOREIGN KEY (geofenceid) REFERENCES tc_geofences(id) ON DELETE CASCADE
+tc_user_geofence,tc_users,fk_user_geofence_userid,f,f,FOREIGN KEY (userid) REFERENCES tc_users(id) ON DELETE CASCADE
+tc_user_group,tc_groups,fk_user_group_groupid,f,f,FOREIGN KEY (groupid) REFERENCES tc_groups(id) ON DELETE CASCADE
+tc_user_group,tc_users,fk_user_group_userid,f,f,FOREIGN KEY (userid) REFERENCES tc_users(id) ON DELETE CASCADE
+tc_user_maintenance,tc_maintenances,fk_user_maintenance_maintenanceid,f,f,FOREIGN KEY (maintenanceid) REFERENCES tc_maintenances(id) ON DELETE CASCADE
+tc_user_maintenance,tc_users,fk_user_maintenance_userid,f,f,FOREIGN KEY (userid) REFERENCES tc_users(id) ON DELETE CASCADE
+tc_user_notification,tc_notifications,fk_user_notification_notificationid,f,f,FOREIGN KEY (notificationid) REFERENCES tc_notifications(id) ON DELETE CASCADE
+tc_user_notification,tc_users,fk_user_notification_userid,f,f,FOREIGN KEY (userid) REFERENCES tc_users(id) ON DELETE CASCADE
+tc_user_order,tc_orders,fk_user_order_orderid,f,f,FOREIGN KEY (orderid) REFERENCES tc_orders(id) ON DELETE CASCADE
+tc_user_order,tc_users,fk_user_order_userid,f,f,FOREIGN KEY (userid) REFERENCES tc_users(id) ON DELETE CASCADE
+tc_user_report,tc_reports,fk_user_report_reportid,f,f,FOREIGN KEY (reportid) REFERENCES tc_reports(id) ON DELETE CASCADE
+tc_user_report,tc_users,fk_user_report_userid,f,f,FOREIGN KEY (userid) REFERENCES tc_users(id) ON DELETE CASCADE
+tc_user_user,tc_users,fk_user_user_manageduserid,f,f,FOREIGN KEY (manageduserid) REFERENCES tc_users(id) ON DELETE CASCADE
+tc_user_user,tc_users,fk_user_user_userid,f,f,FOREIGN KEY (userid) REFERENCES tc_users(id) ON DELETE CASCADE

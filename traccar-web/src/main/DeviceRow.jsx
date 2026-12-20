@@ -16,6 +16,9 @@ import BatteryCharging60Icon from '@mui/icons-material/BatteryCharging60';
 import Battery20Icon from '@mui/icons-material/Battery20';
 import BatteryCharging20Icon from '@mui/icons-material/BatteryCharging20';
 import ErrorIcon from '@mui/icons-material/Error';
+import RouteRoundedIcon from '@mui/icons-material/RouteRounded';
+import WrongLocationRoundedIcon from '@mui/icons-material/WrongLocationRounded';
+import VerifiedRoundedIcon from '@mui/icons-material/VerifiedRounded';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { devicesActions } from '../store';
@@ -33,8 +36,10 @@ import EngineIcon from '../resources/images/data/engine.svg?react';
 import { useAttributePreference } from '../common/util/preferences';
 import GeofencesValue from '../common/components/GeofencesValue';
 import DriverValue from '../common/components/DriverValue';
-import { getStationaryState, isVehicleMoving } from '../common/util/vehicleState';
+import { getDeviceActivityState, getDeviceConnectionStatus } from '../common/util/vehicleState';
+import { getAssignedGeofenceIds, getGeofenceCompliance } from '../common/util/geofenceAssignments';
 import MotionBar from './components/MotionBar';
+import mediaUrl from '../common/util/mediaUrl';
 
 dayjs.extend(relativeTime);
 
@@ -42,6 +47,9 @@ const useStyles = makeStyles()((theme) => ({
   icon: {
     width: '25px',
     height: '25px',
+    objectFit: 'contain',
+  },
+  categoryIcon: {
     filter: 'brightness(0) invert(1)',
   },
   avatar: {
@@ -72,6 +80,34 @@ const useStyles = makeStyles()((theme) => ({
     backgroundColor: 'currentColor',
     boxShadow: '0 0 0 2px color-mix(in srgb, currentColor 18%, transparent)',
   },
+  reconnectingDot: {
+    opacity: 0.45,
+  },
+  routeIndicator: {
+    width: 28,
+    height: 28,
+    flex: '0 0 28px',
+    display: 'inline-grid',
+    placeItems: 'center',
+    borderRadius: '50%',
+  },
+  onRoute: {
+    color: theme.palette.success.main,
+    backgroundColor: `color-mix(in srgb, ${theme.palette.success.main} 12%, transparent)`,
+  },
+  outOfRoute: {
+    color: theme.palette.error.main,
+    backgroundColor: `color-mix(in srgb, ${theme.palette.error.main} 14%, transparent)`,
+    boxShadow: `0 0 0 1px color-mix(in srgb, ${theme.palette.error.main} 35%, transparent)`,
+  },
+  approvedRoute: {
+    color: theme.palette.info.main,
+    backgroundColor: `color-mix(in srgb, ${theme.palette.info.main} 14%, transparent)`,
+  },
+  unknownRoute: {
+    color: theme.palette.text.disabled,
+    backgroundColor: theme.palette.action.hover,
+  },
   running: {
     color: '#20bd52',
   },
@@ -100,8 +136,15 @@ const useStyles = makeStyles()((theme) => ({
   },
 }));
 
-const DeviceRow = ({ devices, index, style }) => {
-  const { classes } = useStyles();
+const DeviceRow = ({
+  devices,
+  geofenceAssignments = {},
+  activeRouteAuthorizations = {},
+  now,
+  index,
+  style,
+}) => {
+  const { classes, cx } = useStyles();
   const dispatch = useDispatch();
   const t = useTranslation();
 
@@ -109,16 +152,38 @@ const DeviceRow = ({ devices, index, style }) => {
   const selectedDeviceId = useSelector((state) => state.devices.selectedId);
 
   const item = devices[index];
+  const icon = mediaUrl(item.uniqueId, item.attributes?.deviceIcon);
+  const fallbackIcon = mapIcons[mapIconKey(item.category)];
   const position = useSelector((state) => state.session.positions[item.id]);
+  const geofences = useSelector((state) => state.geofences.items);
+  const geofenceAssignment = geofenceAssignments[item.id];
+  const assignedGeofenceIds = getAssignedGeofenceIds(geofenceAssignment);
+  const routeCompliance = getGeofenceCompliance(position, geofenceAssignment);
+  const routeApproval = activeRouteAuthorizations[item.id];
+  const approvedOutside = routeCompliance === 'outOfRoute' && Boolean(routeApproval);
+  const fixBeforeApproval =
+    approvedOutside &&
+    position?.fixTime &&
+    new Date(position.fixTime) < new Date(routeApproval.startTime);
+  const assignedGeofenceNames = assignedGeofenceIds
+    .map((id) => geofences[id]?.name)
+    .filter(Boolean)
+    .join(', ');
+  const routeStatusLabel =
+    routeCompliance === 'onRoute'
+      ? 'On route'
+      : routeCompliance === 'outOfRoute'
+        ? approvedOutside
+          ? 'Approved off-route'
+          : 'Out of route'
+        : routeCompliance === 'unknown'
+          ? 'Route status unavailable'
+          : null;
 
-  const activityState =
-    item.status === 'online'
-      ? position && isVehicleMoving(position)
-        ? 'running'
-        : position
-          ? getStationaryState(position)
-          : 'standby'
-      : item.status;
+  const activityState = getDeviceActivityState(item, position, now);
+  const connectionStatus = getDeviceConnectionStatus(item, now);
+  const reconnecting = item.status !== 'online' && Boolean(activityState);
+  const statusTooltip = `${formatStatus(connectionStatus, t)}${item.lastUpdate ? ` · ${t('deviceLastUpdate')}: ${dayjs(item.lastUpdate).fromNow()}` : ''}`;
 
   const activityLabel =
     activityState === 'running'
@@ -134,7 +199,7 @@ const DeviceRow = ({ devices, index, style }) => {
       ? classes.running
       : activityState === 'parked' || activityState === 'standby'
         ? classes.stationary
-        : classes[getStatusColor(item.status)];
+        : classes[getStatusColor(connectionStatus)];
 
   const avatarClass =
     activityState === 'running'
@@ -168,8 +233,12 @@ const DeviceRow = ({ devices, index, style }) => {
     let status;
     if (activityLabel) {
       status = activityLabel;
-    } else if (item.status === 'online' || !item.lastUpdate) {
-      status = formatStatus(item.status, t);
+    } else if (
+      connectionStatus === 'online' ||
+      !item.lastUpdate ||
+      !dayjs(item.lastUpdate).isValid()
+    ) {
+      status = formatStatus(connectionStatus, t);
     } else {
       status = dayjs(item.lastUpdate).fromNow();
     }
@@ -181,10 +250,15 @@ const DeviceRow = ({ devices, index, style }) => {
             {' • '}
           </>
         )}
-        <span className={`${classes.stateLine} ${activityClass}`}>
-          <span className={classes.stateDot} aria-hidden="true" />
-          {status}
-        </span>
+        <Tooltip title={statusTooltip}>
+          <span className={`${classes.stateLine} ${activityClass}`}>
+            <span
+              className={cx(classes.stateDot, reconnecting && classes.reconnectingDot)}
+              aria-hidden="true"
+            />
+            {status}
+          </span>
+        </Tooltip>
       </>
     );
   };
@@ -197,11 +271,15 @@ const DeviceRow = ({ devices, index, style }) => {
         disabled={!admin && item.disabled}
         selected={selectedDeviceId === item.id}
         className={selectedDeviceId === item.id ? classes.selected : null}
-        aria-label={`${item.name}: ${activityLabel || formatStatus(item.status, t)}`}
+        aria-label={`${item.name}: ${activityLabel || formatStatus(connectionStatus, t)}${reconnecting ? `, ${statusTooltip}` : ''}${routeStatusLabel ? `, ${routeStatusLabel}` : ''}`}
       >
         <ListItemAvatar>
           <Avatar className={`${classes.avatar} ${avatarClass}`}>
-            <img className={classes.icon} src={mapIcons[mapIconKey(item.category)]} alt="" />
+            <img
+              className={cx(classes.icon, !icon && classes.categoryIcon)}
+              src={icon || fallbackIcon}
+              alt=""
+            />
           </Avatar>
         </ListItemAvatar>
         <ListItemText
@@ -216,6 +294,37 @@ const DeviceRow = ({ devices, index, style }) => {
             secondary: { noWrap: true },
           }}
         />
+        {routeStatusLabel && (
+          <Tooltip
+            title={
+              approvedOutside
+                ? `Approved off-route #${routeApproval.id}${fixBeforeApproval ? ' · Last GPS fix was before approval' : ''}`
+                : `${routeStatusLabel}${assignedGeofenceNames ? ` · ${assignedGeofenceNames}` : ''}`
+            }
+          >
+            <span
+              className={`${classes.routeIndicator} ${
+                approvedOutside
+                  ? classes.approvedRoute
+                  : routeCompliance === 'onRoute'
+                    ? classes.onRoute
+                    : routeCompliance === 'outOfRoute'
+                      ? classes.outOfRoute
+                      : classes.unknownRoute
+              }`}
+              role="img"
+              aria-label={routeStatusLabel}
+            >
+              {approvedOutside ? (
+                <VerifiedRoundedIcon fontSize="small" />
+              ) : routeCompliance === 'outOfRoute' ? (
+                <WrongLocationRoundedIcon fontSize="small" />
+              ) : (
+                <RouteRoundedIcon fontSize="small" />
+              )}
+            </span>
+          </Tooltip>
+        )}
         {position && (
           <>
             {position.attributes.hasOwnProperty('alarm') && (

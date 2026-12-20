@@ -1,9 +1,36 @@
 export const ENGINE_RUNNING_VOLTAGE = 13.2;
 export const STANDBY_THRESHOLD_MS = 3 * 60 * 1000;
+export const MOVING_SPEED_THRESHOLD = 0.5;
+export const CONNECTION_GRACE_PERIOD_MS = 2 * 60 * 1000;
+const CONNECTION_CLOCK_TOLERANCE_MS = 5000;
+const EARLIEST_VALID_POSITION_TIME = Date.UTC(2000, 0, 1);
+const MAX_FUTURE_POSITION_DRIFT_MS = 24 * 60 * 60 * 1000;
 
 const toFiniteNumber = (value) => {
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
+};
+
+const toTimestamp = (value) => {
+  const timestamp = new Date(value).getTime();
+  return Number.isFinite(timestamp) ? timestamp : null;
+};
+
+export const getPositionTime = (position, now = Date.now()) => {
+  const latestValidTime = now + MAX_FUTURE_POSITION_DRIFT_MS;
+
+  for (const value of [position?.fixTime, position?.serverTime, position?.deviceTime]) {
+    const timestamp = toTimestamp(value);
+    if (
+      timestamp !== null &&
+      timestamp >= EARLIEST_VALID_POSITION_TIME &&
+      timestamp <= latestValidTime
+    ) {
+      return timestamp;
+    }
+  }
+
+  return null;
 };
 
 export const getVehicleVoltage = (position) => {
@@ -26,7 +53,25 @@ export const getVehicleVoltage = (position) => {
 
 export const isVehicleMoving = (position) => {
   const motion = position?.attributes?.motion;
-  return typeof motion === 'boolean' ? motion : Number(position?.speed) > 0.01;
+  const speed = toFiniteNumber(position?.speed);
+
+  // Some trackers keep reporting a stale false motion flag after GPS speed becomes positive.
+  // A small threshold avoids classifying stationary GPS drift as a running vehicle.
+  return motion === true || (speed !== null && speed > MOVING_SPEED_THRESHOLD);
+};
+
+export const isPositionNewer = (candidate, current) => {
+  if (!current) return true;
+
+  const candidateTime = getPositionTime(candidate);
+  const currentTime = getPositionTime(current);
+  if (candidateTime === null) return currentTime === null;
+  if (currentTime === null) return true;
+  if (candidateTime !== currentTime) return candidateTime > currentTime;
+
+  const candidateId = toFiniteNumber(candidate?.id);
+  const currentId = toFiniteNumber(current?.id);
+  return candidateId === null || currentId === null || candidateId >= currentId;
 };
 
 export const isEngineRunning = (voltage) => voltage >= ENGINE_RUNNING_VOLTAGE;
@@ -39,6 +84,31 @@ export const getStationaryState = (position) => {
 
   const ignition = position?.attributes?.ignition;
   return ignition === false ? 'parked' : 'standby';
+};
+
+export const getDeviceConnectionStatus = (device, now = Date.now()) => {
+  const lastUpdate = new Date(device.lastUpdate).getTime();
+  const elapsed = now - lastUpdate;
+  if (
+    !device.lastUpdate ||
+    !Number.isFinite(lastUpdate) ||
+    lastUpdate < EARLIEST_VALID_POSITION_TIME ||
+    elapsed < -CONNECTION_CLOCK_TOLERANCE_MS
+  ) {
+    return device.status === 'offline' ? 'offline' : 'unknown';
+  }
+  // Connectivity on the map reflects recent communication, including brief TCP gaps.
+  return elapsed < CONNECTION_GRACE_PERIOD_MS ? 'online' : 'offline';
+};
+
+export const getDeviceActivityState = (device, position, now = Date.now()) => {
+  if (getDeviceConnectionStatus(device, now) !== 'online') {
+    return null;
+  }
+  if (!position) {
+    return device.status === 'online' ? 'standby' : null;
+  }
+  return isVehicleMoving(position) ? 'running' : getStationaryState(position);
 };
 
 export const formatStandbyDuration = (value, t) => {
@@ -65,8 +135,9 @@ export const getStationarySegments = (positions, threshold = STANDBY_THRESHOLD_M
   const addSegment = (endIndex) => {
     if (startIndex === null || endIndex < startIndex) return;
 
-    const startTime = new Date(positions[startIndex].fixTime).getTime();
-    const endTime = new Date(positions[endIndex].fixTime).getTime();
+    const startTime = getPositionTime(positions[startIndex]);
+    const endTime = getPositionTime(positions[endIndex]);
+    if (startTime === null || endTime === null) return;
     const duration = endTime - startTime;
     if (!Number.isFinite(duration) || duration < threshold) return;
 
@@ -81,8 +152,8 @@ export const getStationarySegments = (positions, threshold = STANDBY_THRESHOLD_M
     segments.push({
       startIndex,
       endIndex,
-      startTime: positions[startIndex].fixTime,
-      endTime: positions[endIndex].fixTime,
+      startTime,
+      endTime,
       duration,
       latitude,
       longitude,
@@ -115,14 +186,15 @@ export const getReplayActivitySegments = (positions) => {
   const addSegment = (endIndex) => {
     const startPosition = positions[startIndex];
     const endPosition = positions[endIndex];
-    const duration =
-      new Date(endPosition.fixTime).getTime() - new Date(startPosition.fixTime).getTime();
+    const startTime = getPositionTime(startPosition);
+    const endTime = getPositionTime(endPosition);
+    const duration = startTime !== null && endTime !== null ? endTime - startTime : 0;
     const moving = isVehicleMoving(startPosition);
     segments.push({
       startIndex,
       endIndex,
-      startTime: startPosition.fixTime,
-      endTime: endPosition.fixTime,
+      startTime,
+      endTime,
       duration: Number.isFinite(duration) ? Math.max(0, duration) : 0,
       state: moving
         ? 'running'

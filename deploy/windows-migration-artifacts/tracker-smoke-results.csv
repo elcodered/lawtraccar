@@ -1,0 +1,7 @@
+"Endpoint","Rows","Status"
+"devices","81","passed"
+"groups","6","passed"
+"geofences","4","passed"
+"users","6","passed"
+"route-authorizations","0","passed"
+"positions?id=1","1","passed"

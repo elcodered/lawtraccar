@@ -1,0 +1,681 @@
+for example if there is a route plan in the system of your fleet management, for example you have this route A and route B, and named route Y12, how to calculate how many trips you've gone through on your route and how many trips have you been on your route if tracked, considering and assuming that the gps is not that really realtime just a tracker, updates every like less than a minute to track but stays in the route, but can also calculate how many trips and how many you have gone through on your designated route, how can we calculate that and what is the standard of that? because for example the get the percentage, if the percentage larger the better and percentage of the units gone through lower not so nice or there is a percentage of how many trips or how many units are gone through
+Yes, bro. This is very feasible for your Fleet Management and Public Transport Monitoring System, even if your GPS trackers only transmit location updates every 30–60 seconds.
+
+What you're describing falls under Public Transport Service Performance Monitoring, specifically:
+
+Trip Completion Monitoring — how many trips a vehicle has completed.
+
+Route Adherence Monitoring — whether vehicles follow their designated route.
+
+Fleet Deployment Monitoring — how many required units are actually operating.
+
+Service Delivery Compliance — whether the operator delivers the required number of trips.
+
+I recommend measuring these separately because a cooperative may deploy all its vehicles but still fail to complete the required trips.
+
+1. How the system automatically counts trips
+Assume you have the following designated route:
+
+Route Information
+
+Details
+
+Route code
+
+Y12
+
+Origin
+
+Terminal A
+
+Destination
+
+Terminal B
+
+One-way distance
+
+10 km
+
+Assigned vehicles
+
+20 units
+
+Expected daily trips per unit
+
+8 one-way trips
+
+Required daily trips
+
+160 trips
+
+GPS reporting interval
+
+30–60 seconds
+
+GPS-based trip detection
+
+Terminal geofence
+Checkpoint
+GPS location
+The system should have three primary geographic elements:
+
+Terminal geofences — identify departure and arrival.
+
+Route corridor — a geographic buffer surrounding the authorized road alignment.
+
+Virtual checkpoints — verify that the vehicle passed through essential sections of the route.
+
+The system will automatically detect the following sequence:
+
+Vehicle leaves Terminal A.
+
+System opens a trip record.
+
+Vehicle travels along Y12 and passes the required intermediate sections.
+
+Vehicle arrives at Terminal B.
+
+System validates the journey and records one completed trip.
+
+Vehicle departs Terminal B for Terminal A.
+
+System records another trip upon successful arrival.
+
+Movement
+
+Trip count
+
+Terminal A → Terminal B
+
+1
+
+Terminal B → Terminal A
+
+1
+
+Total
+
+2
+
+Equivalent round trips
+
+1
+
+I recommend using one-way trips as the primary counting unit because they allow you to monitor both directions independently.
+
+This is also consistent with the general structure of the international General Transit Feed Specification (GTFS), which distinguishes routes, individual trips, directions, stops and route geometries. 
+
+developers.google.com
++1
+
+2. Standard performance indicators and formulas
+For CTTMD, I would recommend the following five Key Performance Indicators (KPIs).
+
+KPI 1 — Trip Fulfillment Rate (TFR)
+Measures how many required trips were actually completed.
+
+TFR
+=
+Completed Trips
+Required Trips
+×
+100
+TFR= 
+Required Trips
+Completed Trips
+​
+ ×100
+For example:
+
+Required daily trips: 160
+
+Verified completed trips: 128
+
+Trip Fulfillment Rate
+80%
+Needs improvement
+128 completed trips
+160 required trips
+This should be your primary indicator of public transport service delivery.
+
+KPI 2 — Fleet Deployment Rate (FDR)
+Measures how many units are actually operating compared to the required number of units.
+
+FDR
+=
+Operating Units
+Required Units
+×
+100
+FDR= 
+Required Units
+Operating Units
+​
+ ×100
+For example, 18 out of 20 required units are verified to be operating.
+
+Fleet Deployment Rate
+90%
+18 operating units
+2 undeployed units
+Being online on the GPS tracker does not automatically mean a vehicle is operating. There should be evidence of actual route service.
+
+KPI 3 — Route Adherence Rate (RAR)
+Measures how much of a vehicle's observed journey follows the authorized route.
+
+RAR
+=
+On-Route Distance
+Verified Travel Distance
+×
+100
+RAR= 
+Verified Travel Distance
+On-Route Distance
+​
+ ×100
+
+On-route distance
+9 km
+Off-route distance
+1 km
+Adherence rate
+90%
+This indicator helps identify unauthorized route deviations, shortcuts and other possible out-of-route activities.
+
+KPI 4 — Trip Completion Rate (TCR)
+Measures how many of the initiated trips successfully reached their intended destination.
+
+TCR
+=
+Completed Trips
+Initiated Trips
+×
+100
+TCR= 
+Initiated Trips
+Completed Trips
+​
+ ×100
+For example:
+
+Trip status
+
+Count
+
+Initiated trips
+
+140
+
+Completed trips
+
+128
+
+Incomplete trips
+
+12
+
+Completion rate
+
+91.43%
+
+This is different from the Trip Fulfillment Rate. It measures whether trips that were started were successfully finished, rather than whether enough trips were provided.
+
+Trips still in progress or awaiting GPS verification should be reported separately until their outcome is established.
+
+KPI 5 — Unit Compliance Rate (UCR)
+Measures how many required vehicles meet their individual daily trip requirements.
+
+UCR
+=
+Units Meeting Trip Targets
+Required Units
+×
+100
+UCR= 
+Required Units
+Units Meeting Trip Targets
+​
+ ×100
+For example:
+
+Vehicle
+
+Required trips
+
+Actual trips
+
+Compliance
+
+Y12-001
+
+8
+
+8
+
+100%
+
+Y12-002
+
+8
+
+6
+
+75%
+
+Y12-003
+
+8
+
+4
+
+50%
+
+Y12-004
+
+8
+
+8
+
+100%
+
+Y12-005
+
+8
+
+0
+
+0%
+
+In this sample, only two of the five units meet their daily trip targets, resulting in a 40% Unit Compliance Rate.
+
+This prevents high-performing units from concealing the underperformance of other units within the same cooperative.
+
+3. Recommended performance rating standard
+For your system, you can establish the following initial performance classification:
+
+Percentage
+
+Performance rating
+
+95–100%
+
+Excellent
+
+90–94.99%
+
+Very Satisfactory
+
+80–89.99%
+
+Satisfactory
+
+70–79.99%
+
+Needs Improvement
+
+Below 70%
+
+Poor
+
+Important: These are proposed CTTMD performance thresholds, not official LTFRB-mandated percentage standards.
+
+Transit agencies commonly measure service reliability using missed trips, scheduled service delivery and schedule adherence. 
+
+trb.org
++2
+
+For the Philippine context, your baseline should be based on the approved Local Public Transport Route Plan (LPTRP) and applicable service or dispatch plans. The LPTRP establishes the route network and required number of units for delivering public transport services. 
+
+Supreme Court E-Library
+
+4. Overall Route Performance Index (RPI)
+If you want a single percentage that represents how well an entire route or cooperative performs, you could introduce a Route Performance Index using a weighted formula.
+
+Performance indicator
+
+Proposed weight
+
+Trip Fulfillment Rate
+
+40%
+
+Fleet Deployment Rate
+
+25%
+
+Route Adherence Rate
+
+25%
+
+Unit Compliance Rate
+
+10%
+
+Total
+
+100%
+
+I would give Trip Fulfillment Rate the highest weight because delivering actual transportation services to commuters is the primary objective.
+
+You can experiment with the formula below.
+
+Route Performance Index Calculator
+Adjust the performance indicators to calculate the overall score.
+Trip fulfillment
+
+(40% weight)
+80%
+
+Fleet deployment
+
+(25% weight)
+90%
+
+Route adherence
+
+(25% weight)
+95%
+
+Unit compliance
+
+(10% weight)
+70%
+
+Overall Route Performance
+85.25%
+Satisfactory
+
+The weights and composite index are my proposed methodology, not an established international standard. I would retain the individual KPIs alongside the overall rating so that major compliance issues are not concealed by averaging.
+
+5. How to handle delayed GPS updates
+Your biggest technical consideration is that a vehicle can travel a considerable distance between GPS updates.
+
+Vehicle speed
+
+Distance in 30 seconds
+
+Distance in 60 seconds
+
+20 km/h
+
+167 m
+
+333 m
+
+30 km/h
+
+250 m
+
+500 m
+
+40 km/h
+
+333 m
+
+667 m
+
+60 km/h
+
+500 m
+
+1,000 m
+
+If your checkpoint has a radius of only 20 meters, the vehicle might completely pass it without recording a GPS position inside it.
+
+The system therefore needs geofencing, map matching and trip reconstruction.
+
+
+The system may infer that the vehicle crossed a checkpoint based on consecutive GPS readings, provided the mapped path and elapsed time make the crossing plausible.
+Recommended initial GPS configuration
+Parameter
+
+Suggested configuration
+
+GPS reporting interval
+
+15–60 seconds
+
+Terminal geofence radius
+
+100–200 meters
+
+Route corridor buffer
+
+30–75 meters on each side
+
+Intermediate checkpoints
+
+Strategic intersections and route segments
+
+Route coverage for validation
+
+At least 90% initially
+
+Off-route confirmation
+
+Multiple consecutive readings
+
+Offline GPS handling
+
+Store and synchronize when reconnected
+
+Missing or ambiguous journey
+
+For verification
+
+These are starting configurations that should be adjusted after field testing in Butuan City, particularly where authorized routes overlap or roads are close together.
+
+GTFS Realtime best practices recommend refreshing vehicle information at least every 30 seconds. However, a 60-second reporting interval can still be useful for retrospective trip counting and compliance monitoring. 
+
+GitHub
+
+Never automatically treat missing GPS data as a route violation. A vehicle may be providing service while experiencing connectivity problems.
+
+6. Proposed automatic trip detection workflow
+Receive GPS data
+
+Vehicle ID, coordinates and timestamp
+Identify assigned route and direction
+
+Detect departure from origin
+
+Initialize a unique trip record
+Monitor route progress
+
+Map matching, checkpoints and deviations
+Validate arrival and journey evidence
+
+Valid
+
+Count trip
+Invalid
+
+Record exception
+Uncertain
+
+Manual verification
+Update Route Performance Dashboard
+
+Daily, weekly and monthly statistics
+The trip detector should also prevent duplicate trip counting when a vehicle remains inside the same terminal, processes delayed GPS records, or repeatedly enters and exits a geofence without actually traveling the route.
+
+7. Proposed CTTMD Route Performance Dashboard
+Here is how I envision the monitoring dashboard for your fleet management system.
+
+Route Performance Monitoring
+Daily operational summary · Illustrative data
+Y12
+Required trips
+160
+Daily service target
+Completed trips
+128
+32 trips below target
+Fleet deployment
+90%
+18 / 20 units
+Route adherence
+95%
+Verified travel distance
+Unit compliance
+70%
+14 / 20 units
+Overall performance
+85.25%
+Satisfactory
+Trip performance by day
+Required trips
+Completed trips
+0
+45
+90
+135
+180
+Mon
+Tue
+Wed
+Thu
+Fri
+Sat
+Sun
+Mon: Required trips 160, Completed trips 128
+Tue: Required trips 160, Completed trips 142
+Wed: Required trips 160, Completed trips 148
+Thu: Required trips 160, Completed trips 119
+Fri: Required trips 160, Completed trips 155
+Sat: Required trips 160, Completed trips 137
+Sun: Required trips 160, Completed trips 105
+Performance by route
+Y12
+
+85.25%
+
+Y13
+
+94%
+
+Y14
+
+72%
+
+Y15
+
+98%
+
+Y16
+
+65%
+
+8. Recommended technical implementation
+Considering your existing Laravel and PostgreSQL fleet tracking architecture, I would recommend using PostgreSQL with PostGIS for spatial processing.
+
+Your database could have the following tables:
+
+Table
+
+Purpose
+
+routes
+
+Authorized routes and geometries
+
+route_terminals
+
+Origin and destination geofences
+
+route_checkpoints
+
+Virtual checkpoint locations
+
+route_service_plans
+
+Required units, trips and service intervals
+
+vehicle_route_assignments
+
+Assigned vehicles per route
+
+gps_positions
+
+Historical GPS location records
+
+vehicle_trips
+
+Automatically detected trips
+
+route_deviations
+
+Confirmed out-of-route activities
+
+trip_exemptions
+
+Approved emergency or operational exemptions
+
+daily_route_performance
+
+Consolidated performance statistics
+
+Useful PostGIS functions include:
+
+ST_DWithin() — determines proximity to the authorized route.
+
+ST_Intersects() — detects geofence crossings.
+
+ST_Length() — calculates geographic travel distance.
+
+ST_LineLocatePoint() — determines vehicle progress along the route.
+
+Store both the original GPS recording timestamp and the server receipt timestamp so that delayed GPS uploads can be processed in their correct chronological order.
+
+9. Additional indicators for public transportation
+Since your system is specifically intended for public transportation management, you can eventually include:
+
+Indicator
+
+Purpose
+
+Dispatch Frequency
+
+Number of vehicle departures per hour
+
+Headway
+
+Time between consecutive vehicles passing the same location
+
+Headway Compliance
+
+Percentage of headways within the prescribed interval
+
+Average Trip Duration
+
+Average travel time from origin to destination
+
+Route Coverage
+
+Percentage of the designated route actually traversed
+
+Vehicle Utilization
+
+Percentage of available units providing service
+
+GPS Data Availability
+
+Percentage of operating time with usable tracking data
+
+Missed Trips
+
+Number of required trips not delivered
+
+For public transport operating without fixed timetables, headway and service frequency are particularly useful.
+
+My recommendation for CTTMD
+I would name this module:
+
+Public Transport Route Performance and Compliance Monitoring (PTRPCM)
+
+Its objective would be:
+
+To monitor, measure, and evaluate the operational performance of public utility vehicles and transport cooperatives through GPS-based trip detection, fleet deployment monitoring, route adherence assessment, and service delivery compliance against approved route service plans.
+
+This makes your fleet management system more than just a GPS tracking platform. It becomes a data-driven transportation regulatory and monitoring system that PDMD can use to evaluate cooperative performance, identify underserved routes, assess fleet sufficiency, and support evidence-based transportation planning.

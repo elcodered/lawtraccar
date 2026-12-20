@@ -20,6 +20,7 @@ import {
   Tooltip,
   Chip,
 } from '@mui/material';
+import { emphasize } from '@mui/material/styles';
 import { makeStyles } from 'tss-react/mui';
 import CloseIcon from '@mui/icons-material/Close';
 import RouteIcon from '@mui/icons-material/Route';
@@ -27,6 +28,9 @@ import SendIcon from '@mui/icons-material/Send';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import PendingIcon from '@mui/icons-material/Pending';
+import RouteRoundedIcon from '@mui/icons-material/RouteRounded';
+import WrongLocationRoundedIcon from '@mui/icons-material/WrongLocationRounded';
+import VerifiedRoundedIcon from '@mui/icons-material/VerifiedRounded';
 
 import { useTranslation } from './LocalizationProvider';
 import RemoveDialog from './RemoveDialog';
@@ -37,17 +41,21 @@ import { devicesActions } from '../../store';
 import { useCatch, useCatchCallback } from '../../reactHelper';
 import { useAttributePreference } from '../util/preferences';
 import fetchOrThrow from '../util/fetchOrThrow';
+import mediaUrl from '../util/mediaUrl';
 import { formatVoltage } from '../util/formatter';
 import {
   STANDBY_THRESHOLD_MS,
   formatStandbyDuration,
+  getPositionTime,
   getStationaryState,
   getVehicleVoltage,
   isEngineRunning,
   isVehicleMoving,
 } from '../util/vehicleState';
+import { getAssignedGeofenceIds, getGeofenceCompliance } from '../util/geofenceAssignments';
 
 const STANDBY_HISTORY_MS = 24 * 60 * 60 * 1000;
+const MAX_LIVE_STANDBY_DURATION_MS = STANDBY_HISTORY_MS + 5 * 60 * 1000;
 
 const useStyles = makeStyles()((theme, { desktopPadding }) => ({
   card: {
@@ -63,9 +71,19 @@ const useStyles = makeStyles()((theme, { desktopPadding }) => ({
   },
   media: {
     height: theme.dimensions.popupImageHeight,
-    '& > div': {
-      color: theme.palette.common.white,
-      mixBlendMode: 'difference',
+    '& p': {
+      color: theme.palette.text.primary,
+      WebkitTextStroke: `2px ${theme.palette.background.paper}`,
+      paintOrder: 'stroke fill',
+    },
+    '& button': {
+      backgroundColor: theme.palette.background.paper,
+      '&:hover': {
+        backgroundColor: emphasize(
+          theme.palette.background.paper,
+          theme.palette.action.hoverOpacity,
+        ),
+      },
     },
   },
   content: {
@@ -120,7 +138,7 @@ const StatusRow = ({ name, content }) => {
         <Typography variant="body2">{name}</Typography>
       </TableCell>
       <TableCell className={classes.cell}>
-        <Typography variant="body2" color="textSecondary">
+        <Typography variant="body2" color="textSecondary" component="div">
           {content}
         </Typography>
       </TableCell>
@@ -144,11 +162,17 @@ const useLiveStandby = (deviceId, position, enabled) => {
       return () => controller.abort();
     }
 
-    setHistory({ startTime: currentPosition.fixTime, truncated: false });
-    const endTime = new Date(currentPosition.fixTime).getTime();
-    if (!Number.isFinite(endTime)) {
+    const currentPositionTime = getPositionTime(currentPosition);
+    if (currentPositionTime === null) {
+      setHistory({ startTime: null, truncated: false });
       return () => controller.abort();
     }
+    setHistory({ startTime: currentPositionTime, truncated: false });
+
+    // The positions API filters on fixTime, even when a tracker reports an invalid epoch date.
+    // Keep that timestamp for the query, but use validated server/device times for durations.
+    const fixTime = new Date(currentPosition.fixTime).getTime();
+    const endTime = Number.isFinite(fixTime) ? fixTime : currentPositionTime;
 
     const fromTime = endTime - STANDBY_HISTORY_MS;
     const query = new URLSearchParams({
@@ -161,20 +185,20 @@ const useLiveStandby = (deviceId, position, enabled) => {
       .then((response) => response.json())
       .then((items) => {
         const positions = [...items, currentPosition]
-          .filter((item) => Number.isFinite(new Date(item.fixTime).getTime()))
-          .sort((a, b) => new Date(a.fixTime).getTime() - new Date(b.fixTime).getTime());
+          .filter((item) => getPositionTime(item) !== null)
+          .sort((a, b) => getPositionTime(a) - getPositionTime(b));
         let startIndex = positions.length - 1;
         while (startIndex > 0 && !isVehicleMoving(positions[startIndex - 1])) {
           startIndex -= 1;
         }
         setHistory({
-          startTime: positions[startIndex]?.fixTime || currentPosition.fixTime,
+          startTime: getPositionTime(positions[startIndex]) ?? currentPositionTime,
           truncated: startIndex === 0 && !isVehicleMoving(positions[0]),
         });
       })
       .catch((error) => {
         if (error.name !== 'AbortError') {
-          setHistory({ startTime: currentPosition.fixTime, truncated: false });
+          setHistory({ startTime: currentPositionTime, truncated: false });
         }
       });
 
@@ -193,8 +217,11 @@ const StatusCard = ({
   standbyStartTime,
   standbyEndTime,
   standbyTruncated = false,
+  geofenceAssignment,
+  routeClearance,
+  routeApproval,
 }) => {
-  const { classes } = useStyles({ desktopPadding });
+  const { classes, cx } = useStyles({ desktopPadding });
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const t = useTranslation();
@@ -205,6 +232,25 @@ const StatusCard = ({
   const shareDisabled = useSelector((state) => state.session.server.attributes.disableShare);
   const user = useSelector((state) => state.session.user);
   const device = useSelector((state) => state.devices.items[deviceId]);
+  const geofences = useSelector((state) => state.geofences.items);
+  const routeCompliance = getGeofenceCompliance(position, geofenceAssignment);
+  const approvedOutside = routeCompliance === 'outOfRoute' && Boolean(routeApproval);
+  const fixBeforeApproval =
+    routeApproval &&
+    position?.fixTime &&
+    new Date(position.fixTime) < new Date(routeApproval.startTime);
+  const assignedGeofenceNames = getAssignedGeofenceIds(geofenceAssignment)
+    .map((id) => geofences[id]?.name)
+    .filter(Boolean)
+    .join(', ');
+  const routeStatusLabel =
+    routeCompliance === 'onRoute'
+      ? 'On route'
+      : routeCompliance === 'outOfRoute'
+        ? approvedOutside
+          ? 'Approved off-route'
+          : 'Out of route'
+        : 'Waiting for GPS';
 
   const deviceImage = device?.attributes?.deviceImage;
 
@@ -222,8 +268,9 @@ const StatusCard = ({
 
   const liveStandbyEnabled = !disableActions;
   const liveStandby = useLiveStandby(deviceId, position, liveStandbyEnabled);
-  const resolvedStandbyStart = standbyStartTime || liveStandby.startTime;
-  const resolvedStandbyTruncated = standbyStartTime ? standbyTruncated : liveStandby.truncated;
+  const resolvedStandbyStart = standbyStartTime ?? liveStandby.startTime;
+  const resolvedStandbyTruncated =
+    standbyStartTime != null ? standbyTruncated : liveStandby.truncated;
   const [clock, setClock] = useState(() => Date.now());
 
   useEffect(() => {
@@ -235,18 +282,25 @@ const StatusCard = ({
     return () => clearInterval(timer);
   }, [device?.status, liveStandbyEnabled, resolvedStandbyStart]);
 
-  const standbyStart = new Date(resolvedStandbyStart).getTime();
-  const standbyEnd = standbyEndTime
-    ? new Date(standbyEndTime).getTime()
-    : liveStandbyEnabled && device?.status === 'online'
-      ? clock
-      : new Date(position?.fixTime).getTime();
+  const standbyStart =
+    resolvedStandbyStart != null ? new Date(resolvedStandbyStart).getTime() : Number.NaN;
+  const standbyEnd =
+    standbyEndTime != null
+      ? new Date(standbyEndTime).getTime()
+      : liveStandbyEnabled && device?.status === 'online'
+        ? clock
+        : getPositionTime(position);
   const standbyDuration = standbyEnd - standbyStart;
+  const plausibleLiveDuration =
+    standbyStartTime != null ||
+    !liveStandbyEnabled ||
+    standbyDuration <= MAX_LIVE_STANDBY_DURATION_MS;
   const showStandby =
     position &&
     !isVehicleMoving(position) &&
     Number.isFinite(standbyDuration) &&
-    standbyDuration >= STANDBY_THRESHOLD_MS;
+    standbyDuration >= STANDBY_THRESHOLD_MS &&
+    plausibleLiveDuration;
   const stationaryState = showStandby ? getStationaryState(position) : null;
   const stationaryLabel =
     stationaryState === 'parked'
@@ -262,7 +316,7 @@ const StatusCard = ({
 
   const handleRemove = useCatch(async (removed) => {
     if (removed) {
-      const response = await fetchOrThrow('/api/devices');
+      const response = await fetchOrThrow('api/devices');
       dispatch(devicesActions.refresh(await response.json()));
     }
     setRemoving(false);
@@ -273,13 +327,13 @@ const StatusCard = ({
       name: t('sharedGeofence'),
       area: `CIRCLE (${position.latitude} ${position.longitude}, 50)`,
     };
-    const response = await fetchOrThrow('/api/geofences', {
+    const response = await fetchOrThrow('api/geofences', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newItem),
     });
     const item = await response.json();
-    await fetchOrThrow('/api/permissions', {
+    await fetchOrThrow('api/permissions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ deviceId: position.deviceId, geofenceId: item.id }),
@@ -299,8 +353,8 @@ const StatusCard = ({
           >
             <Card elevation={3} className={classes.card}>
               <CardMedia
-                className={`draggable-header ${deviceImage ? classes.media : ''}`}
-                image={deviceImage && `/api/media/${device.uniqueId}/${deviceImage}`}
+                className={cx('draggable-header', deviceImage && classes.media)}
+                image={mediaUrl(device?.uniqueId, deviceImage)}
               >
                 <div className={classes.header}>
                   <Typography variant="body2" color="inherit">
@@ -315,6 +369,78 @@ const StatusCard = ({
                 <CardContent className={classes.content}>
                   <Table size="small" className={classes.table}>
                     <TableBody>
+                      {routeCompliance !== 'unmonitored' && (
+                        <StatusRow
+                          name="Route"
+                          content={
+                            <Tooltip
+                              title={
+                                approvedOutside
+                                  ? `Approval #${routeApproval.id} is active. The last GPS fix is still outside ${assignedGeofenceNames || 'the route'}.`
+                                  : assignedGeofenceNames || ''
+                              }
+                              arrow
+                            >
+                              <Chip
+                                size="small"
+                                color={
+                                  approvedOutside
+                                    ? 'info'
+                                    : routeCompliance === 'onRoute'
+                                      ? 'success'
+                                      : routeCompliance === 'outOfRoute'
+                                        ? 'error'
+                                        : 'warning'
+                                }
+                                variant={routeCompliance === 'unknown' ? 'outlined' : 'filled'}
+                                icon={
+                                  approvedOutside ? (
+                                    <VerifiedRoundedIcon />
+                                  ) : routeCompliance === 'outOfRoute' ? (
+                                    <WrongLocationRoundedIcon />
+                                  ) : (
+                                    <RouteRoundedIcon />
+                                  )
+                                }
+                                label={routeStatusLabel}
+                                sx={{
+                                  height: 24,
+                                  borderRadius: 1,
+                                  fontWeight: 700,
+                                  maxWidth: '100%',
+                                }}
+                              />
+                            </Tooltip>
+                          }
+                        />
+                      )}
+                      {routeApproval && (
+                        <StatusRow
+                          name="Permission"
+                          content={`Approved #${routeApproval.id} until ${new Date(routeApproval.endTime).toLocaleString()}`}
+                        />
+                      )}
+                      {fixBeforeApproval && (
+                        <StatusRow
+                          name="GPS update"
+                          content="Last fix predates the approval. Waiting for a new position."
+                        />
+                      )}
+                      {routeClearance && (
+                        <StatusRow
+                          name="Route edge"
+                          content={
+                            <Tooltip
+                              title={`Approximate map distance from the last GPS fix to ${routeClearance.geofenceName}'s boundary`}
+                            >
+                              <span>
+                                ≈ {Math.round(routeClearance.meters).toLocaleString()} m{' '}
+                                {routeClearance.inside ? 'remaining' : 'outside'}
+                              </span>
+                            </Tooltip>
+                          }
+                        />
+                      )}
                       {showStandby && (
                         <StatusRow
                           name={t('positionStandbyTime') || 'Standby time'}
@@ -447,7 +573,7 @@ const StatusCard = ({
           <MenuItem
             component="a"
             target="_blank"
-            href={`http://maps.apple.com/?ll=${position.latitude},${position.longitude}`}
+            href={`https://maps.apple.com/?ll=${position.latitude},${position.longitude}`}
           >
             {t('linkAppleMaps')}
           </MenuItem>

@@ -47,6 +47,8 @@ public class ExtendedObjectResource<T extends BaseModel> extends BaseObjectResou
     public Stream<T> get(
             @QueryParam("all") boolean all, @QueryParam("userId") long userId,
             @QueryParam("groupId") long groupId, @QueryParam("deviceId") long deviceId,
+            @QueryParam("includeGroups") boolean includeGroups,
+            @QueryParam("idsOnly") boolean idsOnly,
             @QueryParam("excludeAttributes") boolean excludeAttributes,
             @QueryParam("limit") int limit, @QueryParam("offset") int offset,
             @QueryParam("keyword") String keyword) throws StorageException {
@@ -72,14 +74,17 @@ public class ExtendedObjectResource<T extends BaseModel> extends BaseObjectResou
         }
         if (deviceId > 0) {
             permissionsService.checkPermission(Device.class, getUserId(), deviceId);
-            conditions.add(new Condition.Permission(Device.class, deviceId, baseClass).excludeGroups());
+            var devicePermission = new Condition.Permission(Device.class, deviceId, baseClass);
+            conditions.add(includeGroups ? devicePermission : devicePermission.excludeGroups());
         }
 
         if (keyword != null && !keyword.isEmpty()) {
             conditions.add(new Condition.Contains(searchColumns, keyword));
         }
 
-        Columns columns = excludeAttributes ? new Columns.Exclude("attributes") : new Columns.All();
+        Columns columns = idsOnly
+                ? new Columns.Include("id")
+                : excludeAttributes ? new Columns.Exclude("attributes") : new Columns.All();
         Order order = new Order(sortField != null ? sortField : "id", false, limit, offset);
         return storage.getObjectsStream(baseClass, new Request(columns, Condition.merge(conditions), order));
     }

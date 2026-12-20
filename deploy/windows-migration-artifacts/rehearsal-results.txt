@@ -1,0 +1,123 @@
+WINDOWS H2 TO POSTGRESQL REHEARSAL RESULTS
+Date: December 8, 2026 (Asia/Shanghai)
+
+Result
+The November 21 backup was transferred successfully to the isolated local
+database tracker_rehearsal_20261121 on PostgreSQL 18.1. Production tracker
+configuration and production H2 data were not changed.
+
+Source inventory
+Original file: E:\trackerdb\database-20261121.mv.db
+Original size: 16,498,962,432 bytes
+Source table count: 52, including two Liquibase metadata tables.
+Application tables migrated: 50.
+Devices: 81
+Groups: 6
+Geofences: 4
+Users: 6
+Positions: 31,157,861
+Events: 194,881
+TC_ROUTE_AUTHORIZATIONS: absent in the source; the requested source query
+returned H2 error 42102-252. This is not a source count of zero.
+
+Schema and transfer
+Used the server's exact H2 2.5.252 JAR and Liquibase 5.0.4 libraries.
+Built the PostgreSQL schema from the actual application changelogs, including
+the custom route area and route authorization changes. DBeaver-generated
+table definitions were not used. TimescaleDB was absent, and its conditional
+application changesets were skipped by Liquibase.
+
+The current schema creates TC_ROUTE_AUTHORIZATIONS in PostgreSQL. Its target
+count is zero because this backup has no corresponding source table. Existing
+route authorization data migration could not be exercised with this backup.
+
+Tested all columns of the six-row group table through a PostgreSQL roundtrip
+and rolled back the trial. Tested 20,000 sampled positions, also rolled back.
+The sample projected 14.4 GB of indexed position storage; the full import was
+gated on 64.7 GB of destination space, with a 25 GiB free-space watchdog.
+
+Used a read-only working copy on C: after reads from E: proved slow. Used
+H2 lazy query execution to stream the large export. The source URL included
+IFEXISTS=TRUE and ACCESS_MODE_DATA=r. The original backup's size and last-write
+time were unchanged at completion.
+
+Loaded tables in foreign-key dependency order with constraints enforced.
+Used explicit column lists and UTF-8 CSV, preserving original IDs. Converted
+binary key fields to PostgreSQL bytea hex input. Replaced only the initial
+Liquibase server seed in the newly created rehearsal database. Retained the
+PostgreSQL-generated Liquibase history rather than copying H2 metadata over it.
+
+Validation
+All 50 application table counts and numeric ID ranges matched the source.
+All 29 permission/device/group link tables matched exactly by row contents.
+All foreign keys remained enforced and validated.
+Binary public/private key fields passed a roundtrip comparison; no key values
+or account/location records are included in this report.
+Repaired and verified all 21 PostgreSQL identity sequences without consuming
+IDs. Next IDs preserve the greater of source identity counters and MAX(id)+1,
+including source allocations beyond the current maximum after deletions.
+
+Tracker smoke test
+Used the exact server tracker-server.jar and runtime libraries, with a new
+local configuration and the isolated PostgreSQL database only.
+Web listener: 127.0.0.1:8083.
+Device protocol listeners: disabled during the test.
+Notification delivery: web only; forwarding and geocoding disabled.
+Verified authenticated API counts: devices 81, groups 6, geofences 4, users 6,
+route authorizations 0. A historical position retrieval also passed.
+Requested all=true for administrative inventory endpoints.
+The tracker process was stopped after testing. All 268 protocol settings were
+restored exactly and port 8083 was confirmed to have no listener afterward.
+Statistics count remained 119.
+This was an API startup/read smoke test; browser UI assets and a full business
+acceptance test were not exercised.
+
+Timing and storage
+Import started: 2026-12-08 19:27:27 +08:00
+Import finished: 2026-12-08 19:47:43 +08:00
+Import elapsed: 20 minutes 16 seconds, including restarts and working-copy
+preparation. Position export/import/check elapsed: 10 minutes 31 seconds.
+Final PostgreSQL size: 14,103,516,863 bytes (14.10 decimal GB; PostgreSQL displays 13 GB).
+Actual PostgreSQL data directory: C:/Program Files/PostgreSQL/18/data
+Final C: free: 108,492,677,120 bytes (108.49 decimal GB).
+Final E: free: 195,373,318,144 bytes (195.37 decimal GB).
+Figures include the retained 16.5 GB read-only C: working copy and the E: CSV
+staging exports. The original November backup remains in E:\trackerdb.
+
+DBeaver
+Installed DBeaver Community 26.3.0 and configured a dedicated workspace at
+E:\trackerdb\rehearsal\dbeaver-workspace. Its H2 custom driver points directly
+to E:\trackerdb\h2-2.5.252.jar. The saved source connection uses exactly:
+jdbc:h2:file:E:/trackerdb/database-20261121;IFEXISTS=TRUE;ACCESS_MODE_DATA=r
+
+Verified DBeaver's local PostgreSQL JDBC sessions from pg_stat_activity.
+open-dbeaver-rehearsal.ps1 opens a temporary PostgreSQL session using the
+Windows-user-encrypted limited rehearsal credential. It does not use the
+PostgreSQL administrator password. The saved PostgreSQL profile may prompt
+for a password; use the helper to reconnect with the limited login.
+Inventory counts were collected with command-line SQL through the exact H2
+driver because desktop automation could not initialize. h2-inventory.sql is
+provided for review; select H2-Nov21-readonly before running it in DBeaver.
+
+Evidence files
+h2-table-counts.csv: source counts and numeric ID ranges, including metadata.
+pg-final-counts.csv: PostgreSQL application counts and numeric ID ranges.
+import-results.csv: per-table timings and space readings.
+sequence-validation.csv: expected and actual next IDs.
+validation-summary.json: database validation summary.
+tracker-smoke-results.csv and tracker-smoke-summary.json: API test results.
+final-state.json: post-test size, free space and cleanup checks.
+
+Production cutover
+This old backup is suitable only for rehearsing the procedure. A production
+cutover still needs a fresh consistent H2 recovery copy and a short write
+freeze. Do not point the production tracker at this rehearsal database.
+
+References
+https://www.traccar.org/backup/
+https://www.traccar.org/postgresql/
+https://www.traccar.org/configuration-file/
+https://h2database.com/html/features.html
+https://h2database.com/html/commands.html
+https://dbeaver.com/docs/dbeaver/Driver-Manager/
+https://dbeaver.com/docs/dbeaver/Command-Line/

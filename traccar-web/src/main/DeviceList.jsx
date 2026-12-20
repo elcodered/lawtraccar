@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from 'react';
+import { useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { makeStyles } from 'tss-react/mui';
 import { List } from 'react-window';
@@ -18,14 +18,14 @@ const useStyles = makeStyles()((theme) => ({
   },
 }));
 
-const DeviceList = ({ devices }) => {
+const DeviceList = ({ devices, geofenceAssignments, activeRouteAuthorizations }) => {
   const { classes } = useStyles();
   const dispatch = useDispatch();
 
-  const [, forceUpdate] = useReducer((x) => x + 1, 0);
+  const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
-    const interval = setInterval(forceUpdate, 60000);
+    const interval = setInterval(() => setNow(Date.now()), 1000);
     return () => {
       clearInterval(interval);
     };
@@ -33,7 +33,7 @@ const DeviceList = ({ devices }) => {
 
   useAsyncTask(
     async ({ signal }) => {
-      const response = await fetchOrThrow('/api/devices', { signal });
+      const response = await fetchOrThrow('api/devices', { signal });
       dispatch(devicesActions.refresh(await response.json()));
     },
     [dispatch],
@@ -45,7 +45,7 @@ const DeviceList = ({ devices }) => {
       rowComponent={DeviceRow}
       rowCount={devices.length}
       rowHeight={72}
-      rowProps={{ devices }}
+      rowProps={{ devices, geofenceAssignments, activeRouteAuthorizations, now }}
       overscanCount={5}
     />
   );

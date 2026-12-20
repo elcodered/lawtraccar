@@ -1,0 +1,20 @@
+{
+  "ValidatedApplicationTables": 50,
+  "ExactLinkTables": 29,
+  "BinaryKeyRoundtrip": "passed",
+  "ForeignKeys": "all enforced and validated",
+  "SequenceCount": 21,
+  "RouteAuthorizations": 0,
+  "RouteAuthorizationSource": "table absent in November backup; target table created by application changelog",
+  "DatabaseBytes": 14103320255,
+  "DatabaseSize": "13 GB",
+  "DestinationFreeBytes": 108492697600,
+  "StagingFreeBytes": 195373363200,
+  "Import": {
+    "Started": "2026-12-08T19:27:27.9227529+08:00",
+    "Finished": "2026-12-08T19:47:43.6998453+08:00",
+    "Seconds": 1215.7780173,
+    "Tables": 50
+  },
+  "OriginalBackup": "length and last-write time unchanged; opened read-only"
+}

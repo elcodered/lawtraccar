@@ -5,6 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 
 export default defineConfig(() => ({
+  base: './',
   server: {
     port: 3000,
     proxy: {
@@ -20,33 +21,25 @@ export default defineConfig(() => ({
     svgr(),
     react(),
     VitePWA({
+      injectRegister: false,
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png'],
+      includeAssets: ['logo_transparent.png', 'SkyproFavicon.png'],
       workbox: {
         importScripts: ['sw-force-update.js'],
-        navigateFallbackDenylist: [/^\/api/],
-        globPatterns: ['**/*.{js,css,html,woff,woff2,mp3}'],
+        navigateFallbackDenylist: [/\/api(\/|$)/],
+        globPatterns: ['**/*.{js,css,html,ttf,woff,woff2,mp3}'],
       },
       manifest: {
-        short_name: '${title}',
-        name: '${description}',
-        theme_color: '${colorPrimary}',
+        short_name: 'SkyPro Tracker',
+        name: 'SkyPro Tracker — secure fleet visibility and operations management',
+        theme_color: '#11193d',
+        background_color: '#f7f7f4',
         icons: [
           {
-            src: 'pwa-64x64.png',
-            sizes: '64x64',
+            src: 'SkyproFavicon.png',
+            sizes: '1254x1254',
             type: 'image/png',
-          },
-          {
-            src: 'pwa-192x192.png',
-            sizes: '192x192',
-            type: 'image/png',
-          },
-          {
-            src: 'pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'any maskable',
+            purpose: 'any',
           },
         ],
       },

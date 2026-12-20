@@ -1,0 +1,11 @@
+{
+  "SampleRows": 20000,
+  "SamplePgBytes": 9248768,
+  "SampleCsvBytes": 8463320,
+  "EstimatedPositionsPgBytes": 14408591388,
+  "DestinationRequiredBytes": 64700610645,
+  "DestinationFreeBytes": 141261819904,
+  "DestinationSpaceCheck": true,
+  "DestinationReserveBytes": 26843545600,
+  "Method": "Indexed PostgreSQL sample of first and last 10,000 position ID ranges; require 3x extrapolated position size plus 20 GiB; monitor 25 GiB free-space floor."
+}

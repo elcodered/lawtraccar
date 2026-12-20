@@ -18,6 +18,7 @@ package org.traccar.model;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.traccar.geofence.GeofenceCircle;
 import org.traccar.geofence.GeofenceGeometry;
+import org.traccar.geofence.GeofenceMultiPolyline;
 import org.traccar.geofence.GeofencePolygon;
 import org.traccar.geofence.GeofencePolyline;
 import org.traccar.storage.QueryIgnore;
@@ -84,6 +85,8 @@ public class Geofence extends ExtendedModel implements Schedulable {
                     geometry = new GeofencePolygon(area);
                 } else if (area.startsWith("LINESTRING")) {
                     geometry = new GeofencePolyline(area, getDouble("polylineDistance", 25.0));
+                } else if (area.startsWith("MULTILINESTRING")) {
+                    geometry = new GeofenceMultiPolyline(area, getDouble("polylineDistance", 25.0));
                 } else {
                     throw new IllegalArgumentException("Unknown geometry type");
                 }

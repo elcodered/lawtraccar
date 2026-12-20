@@ -1,10 +1,11 @@
 import { sessionActions } from './session';
 import { devicesActions } from './devices';
+import { isPositionNewer } from '../common/util/vehicleState';
 
-const threshold = 3; // per second
-const minInterval = 1500;
-const maxInterval = 30000;
-const scaleFactor = 1000;
+const threshold = 10; // per second
+const minInterval = 250;
+const maxInterval = 2000;
+const scaleFactor = 100;
 
 // eslint-disable-next-line no-undef
 const debugMode = process.env.NODE_ENV === 'development';
@@ -29,7 +30,11 @@ export default () => (next) => {
         if (action.type === devicesActions.update.type) {
           action.payload.forEach((item) => (deviceUpdates[item.id] = item));
         } else if (action.type === sessionActions.updatePositions.type) {
-          action.payload.forEach((item) => (positionUpdates[item.deviceId] = item));
+          action.payload.forEach((item) => {
+            if (isPositionNewer(item, positionUpdates[item.deviceId])) {
+              positionUpdates[item.deviceId] = item;
+            }
+          });
         }
       });
 

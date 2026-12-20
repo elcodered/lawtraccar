@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+  xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.4.xsd"
+  logicalFilePath="changelog-bnbtc-route-authorizations">
+  <changeSet author="bnbtc" id="create-route-authorizations">
+    <createTable tableName="tc_route_authorizations">
+      <column name="id" type="INT" autoIncrement="true"><constraints primaryKey="true" nullable="false" /></column>
+      <column name="deviceid" type="INT"><constraints nullable="false" /></column>
+      <column name="drivername" type="VARCHAR(128)"><constraints nullable="false" /></column>
+      <column name="purpose" type="VARCHAR(32)"><constraints nullable="false" /></column>
+      <column name="destination" type="VARCHAR(255)"><constraints nullable="false" /></column>
+      <column name="contactmethod" type="VARCHAR(16)"><constraints nullable="false" /></column>
+      <column name="starttime" type="TIMESTAMP"><constraints nullable="false" /></column>
+      <column name="endtime" type="TIMESTAMP"><constraints nullable="false" /></column>
+      <column name="status" type="VARCHAR(16)"><constraints nullable="false" /></column>
+      <column name="approvalnote" type="VARCHAR(500)" />
+      <column name="approvedby" type="INT"><constraints nullable="false" /></column>
+      <column name="approvedat" type="TIMESTAMP"><constraints nullable="false" /></column>
+      <column name="cancelledby" type="INT"><constraints nullable="false" /></column>
+      <column name="cancelledat" type="TIMESTAMP" />
+      <column name="cancellationreason" type="VARCHAR(500)" />
+    </createTable>
+    <createIndex tableName="tc_route_authorizations" indexName="idx_route_authorizations_device_time">
+      <column name="deviceid" /><column name="starttime" /><column name="endtime" />
+    </createIndex>
+  </changeSet>
+</databaseChangeLog>

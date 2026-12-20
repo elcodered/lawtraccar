@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE properties SYSTEM "http://java.sun.com/dtd/properties.dtd">
+<properties>
+
+    <entry key="database.driver">org.h2.Driver</entry>
+    <entry key="database.url">jdbc:h2:/var/lib/bnbtc-tracker/database</entry>
+    <entry key="database.user">sa</entry>
+    <entry key="database.password" />
+    <entry key="database.changelog">/opt/bnbtc-tracker/schema/changelog-master.xml</entry>
+
+    <entry key="templates.root">/opt/bnbtc-tracker/templates</entry>
+    <entry key="media.path">/var/lib/bnbtc-tracker/media</entry>
+
+    <entry key="web.address">127.0.0.1</entry>
+    <entry key="web.port">8082</entry>
+    <entry key="web.path">/var/www/bnbtc-tracker</entry>
+    <entry key="web.override">/var/lib/bnbtc-tracker/override</entry>
+    <entry key="web.cacheControl">no-cache, must-revalidate</entry>
+
+    <entry key="logger.console">true</entry>
+    <entry key="config.useEnvironmentVariables">true</entry>
+    <entry key="notificator.types">web,mail,command,telegram</entry>
+
+    <!-- Acknowledge each H02 position so ST-901 devices do not retain reports. -->
+    <entry key="h02.ack">true</entry>
+
+</properties>

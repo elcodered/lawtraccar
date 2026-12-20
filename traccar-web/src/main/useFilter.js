@@ -10,6 +10,7 @@ export default (
   positions,
   setFilteredDevices,
   setFilteredPositions,
+  deviceStatuses,
 ) => {
   const groups = useSelector((state) => state.groups.items);
   const devices = useSelector((state) => state.devices.items);
@@ -26,7 +27,9 @@ export default (
     };
 
     const filtered = Object.values(devices)
-      .filter((device) => !filter.statuses.length || filter.statuses.includes(device.status))
+      .filter(
+        (device) => !filter.statuses.length || filter.statuses.includes(deviceStatuses[device.id]),
+      )
       .filter(
         (device) =>
           !filter.groups.length || deviceGroups(device).some((id) => filter.groups.includes(id)),
@@ -69,6 +72,7 @@ export default (
     filterMap,
     groups,
     devices,
+    deviceStatuses,
     positions,
     setFilteredDevices,
     setFilteredPositions,

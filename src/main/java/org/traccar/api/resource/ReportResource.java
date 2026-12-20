@@ -17,6 +17,8 @@
 package org.traccar.api.resource;
 
 import org.traccar.api.SimpleObjectResource;
+import org.traccar.config.Config;
+import org.traccar.config.Keys;
 import org.traccar.helper.LogAction;
 import org.traccar.model.Event;
 import org.traccar.model.Position;
@@ -37,6 +39,7 @@ import org.traccar.reports.model.GeofenceReportItem;
 import org.traccar.reports.model.StopReportItem;
 import org.traccar.reports.model.SummaryReportItem;
 import org.traccar.reports.model.TripReportItem;
+import org.traccar.reports.model.TripsSummaryReportItem;
 import org.traccar.storage.StorageException;
 
 import jakarta.inject.Inject;
@@ -64,6 +67,9 @@ import java.util.stream.Stream;
 public class ReportResource extends SimpleObjectResource<Report> {
 
     private static final String EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+    @Inject
+    private Config config;
 
     @Inject
     private CombinedReportProvider combinedReportProvider;
@@ -103,6 +109,9 @@ public class ReportResource extends SimpleObjectResource<Report> {
     }
 
     private Response executeReport(long userId, boolean mail, ReportExecutor executor) {
+        if (!config.getBoolean(Keys.REPORT_EXCEL_ENABLED)) {
+            throw new SecurityException("Excel reports are disabled");
+        }
         if (mail) {
             reportMailer.sendAsync(userId, executor);
             return Response.noContent().build();
@@ -283,6 +292,18 @@ public class ReportResource extends SimpleObjectResource<Report> {
         permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
         actionLogger.report(request, getUserId(), false, "trips", from, to, deviceIds, groupIds);
         return tripsReportProvider.getObjects(getUserId(), deviceIds, groupIds, from, to);
+    }
+
+    @Path("trips/summary")
+    @GET
+    public Collection<TripsSummaryReportItem> getTripsSummary(
+            @QueryParam("deviceId") List<Long> deviceIds,
+            @QueryParam("groupId") List<Long> groupIds,
+            @QueryParam("from") Date from,
+            @QueryParam("to") Date to) throws StorageException {
+        permissionsService.checkRestriction(getUserId(), UserRestrictions::getDisableReports);
+        actionLogger.report(request, getUserId(), false, "trips", from, to, deviceIds, groupIds);
+        return tripsReportProvider.getSummary(getUserId(), deviceIds, groupIds, from, to);
     }
 
     @Path("trips")

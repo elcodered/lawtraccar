@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import { Snackbar } from '@mui/material';
-import { devicesActions, sessionActions } from './store';
+import { devicesActions, messagesActions, sessionActions } from './store';
 import { useCatchCallback, useAsyncTask } from './reactHelper';
 import { snackBarDurationLongMs } from './common/util/duration';
 import alarm from './resources/alarm.mp3';
@@ -16,6 +15,8 @@ import {
 import fetchOrThrow from './common/util/fetchOrThrow';
 
 const logoutCode = 4000;
+const initialReconnectDelay = 1000;
+const maximumReconnectDelay = 15000;
 
 let alarmAudio;
 const playAlarm = () => {
@@ -35,6 +36,7 @@ const SocketController = () => {
 
   const socketRef = useRef();
   const reconnectTimeoutRef = useRef();
+  const reconnectDelayRef = useRef(initialReconnectDelay);
 
   const clearReconnectTimeout = useCallback(() => {
     if (reconnectTimeoutRef.current) {
@@ -42,8 +44,6 @@ const SocketController = () => {
       reconnectTimeoutRef.current = null;
     }
   }, []);
-
-  const [notifications, setNotifications] = useState([]);
 
   const soundEvents = useAttributePreference('soundEvents', '');
   const soundAlarms = useAttributePreference('soundAlarms', 'sos');
@@ -64,13 +64,17 @@ const SocketController = () => {
       ) {
         playAlarm();
       }
-      setNotifications(
-        events.map((event) => ({
-          id: event.id,
-          message: event.attributes.message,
-          show: true,
-        })),
-      );
+      events.forEach((event) => {
+        if (event.attributes.message) {
+          dispatch(
+            messagesActions.push({
+              message: event.attributes.message,
+              severity: 'info',
+              duration: snackBarDurationLongMs,
+            }),
+          );
+        }
+      });
     },
     [features, dispatch, soundEvents, soundAlarms],
   );
@@ -78,32 +82,48 @@ const SocketController = () => {
   const handleEventsRef = useRef(handleEvents);
   handleEventsRef.current = handleEvents;
 
+  const includeLogsRef = useRef(includeLogs);
+  includeLogsRef.current = includeLogs;
+
   const connectSocketRef = useRef();
 
   const connectSocket = useCallback(() => {
     clearReconnectTimeout();
     if (socketRef.current && socketRef.current.readyState !== WebSocket.CLOSED) {
-      socketRef.current.close();
+      socketRef.current.close(logoutCode);
     }
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const socket = new WebSocket(`${protocol}//${window.location.host}/api/socket`);
+    const url = new URL('api/socket', document.baseURI);
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+    const socket = new WebSocket(url);
     socketRef.current = socket;
 
-    socket.onopen = () => {
+    socket.onopen = async () => {
+      reconnectDelayRef.current = initialReconnectDelay;
       dispatch(sessionActions.updateSocket(true));
+      socket.send(JSON.stringify({ logs: includeLogsRef.current }));
+      try {
+        const response = await fetch('api/devices');
+        if (socketRef.current === socket && response.ok) {
+          dispatch(devicesActions.refresh(await response.json()));
+        }
+      } catch {
+        // The next reconnect will retry the device status refresh.
+      }
     };
 
     socket.onclose = async (event) => {
+      if (socketRef.current !== socket) return;
       dispatch(sessionActions.updateSocket(false));
       if (event.code === logoutCode) return;
       try {
-        const devicesResponse = await fetch('/api/devices');
+        const [devicesResponse, positionsResponse] = await Promise.all([
+          fetch('/api/devices'),
+          fetch('/api/positions'),
+        ]);
         if (socketRef.current !== socket) return;
         if (devicesResponse.ok) {
           dispatch(devicesActions.update(await devicesResponse.json()));
         }
-        const positionsResponse = await fetch('/api/positions');
-        if (socketRef.current !== socket) return;
         if (positionsResponse.ok) {
           dispatch(sessionActions.updatePositions(await positionsResponse.json()));
         }
@@ -115,10 +135,12 @@ const SocketController = () => {
       }
       if (socketRef.current !== socket) return;
       clearReconnectTimeout();
+      const reconnectDelay = reconnectDelayRef.current;
       reconnectTimeoutRef.current = setTimeout(() => {
         reconnectTimeoutRef.current = null;
         connectSocketRef.current?.();
-      }, 60000);
+      }, reconnectDelay);
+      reconnectDelayRef.current = Math.min(reconnectDelay * 2, maximumReconnectDelay);
     };
 
     socket.onmessage = (event) => {
@@ -141,13 +163,15 @@ const SocketController = () => {
   connectSocketRef.current = connectSocket;
 
   useEffect(() => {
-    socketRef.current?.send(JSON.stringify({ logs: includeLogs }));
+    if (socketRef.current?.readyState === WebSocket.OPEN) {
+      socketRef.current.send(JSON.stringify({ logs: includeLogs }));
+    }
   }, [includeLogs]);
 
   useAsyncTask(
     async ({ signal }) => {
       if (authenticated) {
-        const response = await fetchOrThrow('/api/devices', { signal });
+        const response = await fetchOrThrow('api/devices', { signal });
         dispatch(devicesActions.refresh(await response.json()));
         nativePostMessage('authenticated');
         connectSocket();
@@ -165,7 +189,7 @@ const SocketController = () => {
     async (message) => {
       const eventId = message.data.eventId;
       if (eventId) {
-        const response = await fetch(`/api/events/${eventId}`);
+        const response = await fetch(`api/events/${eventId}`);
         if (response.ok) {
           const event = await response.json();
           const eventWithMessage = {
@@ -211,19 +235,7 @@ const SocketController = () => {
     };
   }, [authenticated, connectSocket]);
 
-  return (
-    <>
-      {notifications.map((notification) => (
-        <Snackbar
-          key={notification.id}
-          open={notification.show}
-          message={notification.message}
-          autoHideDuration={snackBarDurationLongMs}
-          onClose={() => setNotifications((prev) => prev.filter((e) => e.id !== notification.id))}
-        />
-      ))}
-    </>
-  );
+  return null;
 };
 
 export default SocketController;
