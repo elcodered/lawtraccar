@@ -66,16 +66,6 @@ const useStyles = makeStyles()((theme) => ({
     maxWidth: 500,
     padding: theme.spacing(7, 0),
   },
-  eyebrow: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    marginBottom: theme.spacing(2),
-    color: '#79d7ff',
-    fontSize: '0.8125rem',
-    fontWeight: 700,
-    letterSpacing: '0.1em',
-    textTransform: 'uppercase',
-  },
   headline: {
     maxWidth: 480,
     margin: 0,
@@ -221,7 +211,6 @@ const LoginLayout = ({ actions, children }) => {
         <div className={classes.brandInner}>
           <LogoImage />
           <div className={classes.brandCopy}>
-            <span className={classes.eyebrow}>Intelligent fleet management</span>
             <Typography component="h2" className={classes.headline}>
               Your fleet. Your control. One intelligent platform.
             </Typography>
