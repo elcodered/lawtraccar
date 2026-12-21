@@ -222,7 +222,6 @@ const LoginLayout = ({ actions, children }) => {
               {[
                 'Connected vehicle visibility',
                 'Route and activity history',
-                'Secure team access',
               ].map((benefit) => (
                 <div className={classes.benefit} key={benefit}>
                   <CheckCircleRoundedIcon className={classes.benefitIcon} />
