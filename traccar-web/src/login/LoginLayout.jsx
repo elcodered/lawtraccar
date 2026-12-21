@@ -212,7 +212,7 @@ const LoginLayout = ({ actions, children }) => {
           <LogoImage />
           <div className={classes.brandCopy}>
             <Typography component="h2" className={classes.headline}>
-              Your fleet. Your control. One intelligent platform.
+              Your fleet. Your command. One smart platform.
             </Typography>
             <Typography component="p" className={classes.supporting}>
               The operations workspace behind SkyPro. Sign in to see connected vehicles, review
