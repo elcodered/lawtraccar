@@ -46,6 +46,30 @@ Some of the available features include:
 
 Please read the [build from source documentation](https://www.traccar.org/build/) on the official website.
 
+### Local backend
+
+With PostgreSQL running and the database configured in `debug.xml`, use:
+
+```shell
+./backend start
+```
+
+The script selects Java 21, builds when sources have changed, and runs the backend
+in the background at `http://localhost:8082`. It uses `debug.xml` and writes logs
+to `target/backend.log`. The first build needs internet access to download dependencies.
+Install JDK 21 or set `JAVA_HOME` if it cannot be found automatically.
+
+```shell
+./backend status
+./backend logs
+./backend stop
+./backend restart
+```
+
+`logs` follows the log file; press Ctrl+C to stop following it while leaving the
+backend running. These commands manage only the backend started by this script.
+PostgreSQL must be started separately.
+
 ## Community
 
 - [Forums](https://www.traccar.org/forums/)

@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT"
+JAR="$ROOT/target/tracker-server.jar"
+PID_FILE="$ROOT/target/backend.pid"
+LOG_FILE="$ROOT/target/backend.log"
+
+running() {
+    [[ -f "$PID_FILE" ]] || return 1
+    PID="$(cat "$PID_FILE")"
+    [[ "$PID" =~ ^[0-9]+$ ]] || return 1
+    kill -0 "$PID" 2>/dev/null || return 1
+    # Avoid stopping an unrelated process if a stale PID has been reused.
+    [[ "$(ps -p "$PID" -o args=)" == *"$JAR"* ]]
+}
+
+select_java() {
+    local candidate version home
+    for home in "${JAVA_HOME:-}" /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home /usr/local/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home; do
+        [[ -n "$home" && -x "$home/bin/java" ]] || continue
+        version="$("$home/bin/java" -version 2>&1)"
+        if [[ "$version" == *'version "21.'* ]]; then
+            export JAVA_HOME="$home"
+            export PATH="$JAVA_HOME/bin:$PATH"
+            return
+        fi
+    done
+    if [[ -x /usr/libexec/java_home ]]; then
+        home="$(/usr/libexec/java_home -v 21 2>/dev/null || true)"
+        if [[ -n "$home" ]]; then
+            export JAVA_HOME="$home"
+            export PATH="$JAVA_HOME/bin:$PATH"
+            return
+        fi
+    fi
+    candidate="$(command -v java || true)"
+    if [[ -n "$candidate" ]]; then
+        version="$("$candidate" -version 2>&1)"
+        if [[ "$version" == *'version "21.'* ]]; then
+            return
+        fi
+    fi
+    echo "Java 21 is required. Install it or set JAVA_HOME to your JDK 21 directory." >&2
+    exit 1
+}
+
+start() {
+    if running; then
+        echo "Backend is already running (PID $PID)."
+        return
+    fi
+    select_java
+    mkdir -p "$ROOT/target"
+    if [[ ! -f "$JAR" || ! -d "$ROOT/target/lib" ]] ||
+        [[ -n "$(find src gradle build.gradle settings.gradle -type f -newer "$JAR" -print -quit 2>/dev/null)" ]]; then
+        echo "Building backend..."
+        ./gradlew assemble
+    fi
+    nohup java -jar "$JAR" "$ROOT/debug.xml" >> "$LOG_FILE" 2>&1 < /dev/null &
+    echo "$!" > "$PID_FILE"
+    sleep 2
+    if ! running; then
+        rm -f "$PID_FILE"
+        echo "Backend failed to start. Recent logs:" >&2
+        tail -n 40 "$LOG_FILE" >&2
+        exit 1
+    fi
+    echo "Backend started in the background (PID $PID)."
+    echo "API: http://localhost:8082/api (available once startup finishes)"
+    echo "Run ./backend logs to follow startup."
+}
+
+stop() {
+    if ! running; then
+        rm -f "$PID_FILE"
+        echo "Backend is not running through this script."
+        return
+    fi
+    kill "$PID"
+    for ((attempt = 0; attempt < 30; attempt++)); do
+        if ! running; then
+            rm -f "$PID_FILE"
+            echo "Backend stopped."
+            return
+        fi
+        sleep 1
+    done
+    echo "Backend is still shutting down. Check ./backend logs." >&2
+    return 1
+}
+
+case "${1:-help}" in
+    start) start ;;
+    stop) stop ;;
+    restart) stop; start ;;
+    status)
+        if running; then
+            echo "Backend is running (PID $PID)."
+        else
+            echo "Backend is not running through this script."
+        fi
+        ;;
+    logs)
+        mkdir -p "$ROOT/target"
+        touch "$LOG_FILE"
+        tail -n 80 -f "$LOG_FILE"
+        ;;
+    help|--help|-h) echo "Usage: ./backend {start|stop|restart|status|logs}" ;;
+    *) echo "Usage: ./backend {start|stop|restart|status|logs}" >&2; exit 1 ;;
+esac

@@ -15,11 +15,13 @@
  */
 package org.traccar.api;
 
+import org.postgresql.util.PSQLException;
 import org.traccar.config.Config;
 import org.traccar.config.Keys;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import java.io.PrintWriter;
@@ -45,6 +47,19 @@ public class ResourceErrorHandler implements ExceptionMapper<Exception> {
         Throwable throwable = exception;
         while (isConcurrencyWrapper(throwable) && throwable.getCause() != null) {
             throwable = throwable.getCause();
+        }
+
+        for (Throwable cause = throwable; cause != null; cause = cause.getCause()) {
+            if (cause instanceof PSQLException sqlException
+                    && "23505".equals(sqlException.getSQLState())
+                    && sqlException.getServerErrorMessage() != null
+                    && "tc_users_email_key".equals(sqlException.getServerErrorMessage().getConstraint())) {
+                return Response.status(Response.Status.CONFLICT)
+                        .type(MediaType.TEXT_PLAIN)
+                        .entity("This email address is already in use. "
+                                + "Edit the existing user or use a different email address.")
+                        .build();
+            }
         }
 
         String message;
